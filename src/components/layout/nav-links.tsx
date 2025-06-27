@@ -5,14 +5,16 @@ import type { ComponentType } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import clsx from "clsx";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSidebar } from "@/context/SidebarContext";
 import { useAuth } from "@/context/AuthContext";
 import { GrupoAcceso, rolService } from "@/services/rolService";
 import { useQuery } from "@tanstack/react-query";
 
 // Mapeo de nombres de iconos a componentes
-const iconMapping: { [key: string]: ComponentType<{ className?: string; strokeWidth?: number }> } = HeroIcons;
+const iconMapping: {
+  [key: string]: ComponentType<{ className?: string; strokeWidth?: number }>;
+} = HeroIcons;
 
 interface SubItem {
   name: string;
@@ -33,7 +35,8 @@ interface NavGroup {
   items: NavItem[];
 }
 
-export default function NavLinks() {
+// Componente que usa usePathname
+function NavLinksContent() {
   const pathname = usePathname();
   const [expandedItems, setExpandedItems] = useState<string[]>([]);
   const { isCollapsed, closeSidebar } = useSidebar();
@@ -43,10 +46,10 @@ export default function NavLinks() {
 
   // Query para obtener los accesos del rol seleccionado
   const { data: gruposAcceso = [], isLoading } = useQuery({
-    queryKey: ['accesos-rol', selectedRole?.rol_id],
+    queryKey: ["accesos-rol", selectedRole?.rol_id],
     queryFn: async () => {
       if (!selectedRole?.rol_id) {
-        throw new Error('Se requiere el ID del rol de usuario');
+        throw new Error("Se requiere el ID del rol de usuario");
       }
       return rolService.getAccesosByRol(selectedRole.rol_id.id);
     },
@@ -61,54 +64,68 @@ export default function NavLinks() {
 
     return [...gruposAcceso]
       .sort((a, b) => a.orden - b.orden)
-      .map((grupo: GrupoAcceso): NavGroup => ({
-        group: grupo.nombre,
-        items: [...grupo.accesos]
-          .filter((acceso) => acceso.tipo === "acceso" && acceso.estado)
-          .sort((a, b) => a.orden - b.orden)
-          .map((acceso): NavItem => {
-            const subitems = [...grupo.accesos]
-              .filter((sub) => sub.parent_id === acceso.id && sub.tipo === "subacceso" && sub.estado)
-              .sort((a, b) => a.orden - b.orden)
-              .map((sub): SubItem => ({
-                name: sub.nombre,
-                href: sub.ruta,
-                notifications: 0
-              }));
+      .map(
+        (grupo: GrupoAcceso): NavGroup => ({
+          group: grupo.nombre,
+          items: [...grupo.accesos]
+            .filter((acceso) => acceso.tipo === "acceso" && acceso.estado)
+            .sort((a, b) => a.orden - b.orden)
+            .map((acceso): NavItem => {
+              const subitems = [...grupo.accesos]
+                .filter(
+                  (sub) =>
+                    sub.parent_id === acceso.id &&
+                    sub.tipo === "subacceso" &&
+                    sub.estado
+                )
+                .sort((a, b) => a.orden - b.orden)
+                .map(
+                  (sub): SubItem => ({
+                    name: sub.nombre,
+                    href: sub.ruta,
+                    notifications: 0,
+                  })
+                );
 
-            return {
-              name: acceso.nombre,
-              href: acceso.ruta,
-              icon: iconMapping[acceso.icono] || HeroIcons.HomeIcon,
-              subitems,
-              notifications: 0
-            };
-          })
-      }));
+              return {
+                name: acceso.nombre,
+                href: acceso.ruta,
+                icon: iconMapping[acceso.icono] || HeroIcons.HomeIcon,
+                subitems,
+                notifications: 0,
+              };
+            }),
+        })
+      );
   };
 
   // Función para verificar si una ruta está activa
-  const isRouteActive = useCallback((route: string) => {
-    // Limpiamos las rutas para asegurar una comparación correcta
-    const cleanPathname = pathname.replace(/\/$/, '');
-    const cleanRoute = route.replace(/\/$/, '');
-    
-    // Aseguramos que la ruta tenga el slash inicial
-    const normalizedRoute = cleanRoute.startsWith('/') ? cleanRoute : `/${cleanRoute}`;
-    
-    // Si la ruta es exactamente igual
-    if (cleanPathname === normalizedRoute) {
-      return true;
-    }
+  const isRouteActive = useCallback(
+    (route: string) => {
+      // Limpiamos las rutas para asegurar una comparación correcta
+      const cleanPathname = pathname.replace(/\/$/, "");
+      const cleanRoute = route.replace(/\/$/, "");
 
-    // Si la ruta es la raíz
-    if (normalizedRoute === '/') {
-      return cleanPathname === '/';
-    }
+      // Aseguramos que la ruta tenga el slash inicial
+      const normalizedRoute = cleanRoute.startsWith("/")
+        ? cleanRoute
+        : `/${cleanRoute}`;
 
-    // Para rutas anidadas
-    return cleanPathname.startsWith(normalizedRoute + '/');
-  }, [pathname]);
+      // Si la ruta es exactamente igual
+      if (cleanPathname === normalizedRoute) {
+        return true;
+      }
+
+      // Si la ruta es la raíz
+      if (normalizedRoute === "/") {
+        return cleanPathname === "/";
+      }
+
+      // Para rutas anidadas
+      return cleanPathname.startsWith(normalizedRoute + "/");
+    },
+    [pathname]
+  );
 
   // Función para expandir y contraer los items
   const toggleItem = (name: string) => {
@@ -153,10 +170,10 @@ export default function NavLinks() {
   // Efecto para expandir automáticamente el item padre cuando estás en un subacceso
   useEffect(() => {
     if (links.length > 0) {
-      links.forEach(section => {
-        section.items.forEach(item => {
-          if (item.subitems.some(sub => isRouteActive(sub.href))) {
-            setExpandedItems(prev => {
+      links.forEach((section) => {
+        section.items.forEach((item) => {
+          if (item.subitems.some((sub) => isRouteActive(sub.href))) {
+            setExpandedItems((prev) => {
               if (!prev.includes(item.name)) {
                 return [...prev, item.name];
               }
@@ -183,7 +200,7 @@ export default function NavLinks() {
               }
             )}
           >
-            <HeroIcons.ArrowLeftOnRectangleIcon className="w-6"  />
+            <HeroIcons.ArrowLeftOnRectangleIcon className="w-6" />
             {!isCollapsed && <span>Cerrar sesión</span>}
           </button>
         </div>
@@ -207,7 +224,7 @@ export default function NavLinks() {
               }
             )}
           >
-            <HeroIcons.ArrowLeftOnRectangleIcon className="w-6"  />
+            <HeroIcons.ArrowLeftOnRectangleIcon className="w-6" />
             {!isCollapsed && <span>Cerrar sesión</span>}
           </button>
         </div>
@@ -233,12 +250,13 @@ export default function NavLinks() {
                     "flex w-full items-center justify-between gap-2 rounded-md p-2 font-medium hover:bg-[var(--hover-bg)] text-[var(--text-primary)] hover:text-[var(--text-primary)] relative group",
                     {
                       "bg-[var(--active-bg)] text-[var(--text-primary)]":
-                        isRouteActive(item.href) || item.subitems.some(sub => isRouteActive(sub.href)),
+                        isRouteActive(item.href) ||
+                        item.subitems.some((sub) => isRouteActive(sub.href)),
                     }
                   )}
                 >
                   <div className="flex items-center gap-2">
-                    <item.icon className="w-6 text-red-400"  />
+                    <item.icon className="w-6 text-red-400" />
                     {!isCollapsed && (
                       <>
                         <span className="text-xs">{item.name}</span>
@@ -252,9 +270,9 @@ export default function NavLinks() {
                   </div>
                   {!isCollapsed &&
                     (expandedItems.includes(item.name) ? (
-                      <HeroIcons.ChevronDownIcon className="w-4"  />
+                      <HeroIcons.ChevronDownIcon className="w-4" />
                     ) : (
-                      <HeroIcons.ChevronRightIcon className="w-4"  />
+                      <HeroIcons.ChevronRightIcon className="w-4" />
                     ))}
                   {isCollapsed && (
                     <div className="fixed left-[64px] bg-[var(--background)] text-[var(--text-primary)] text-xs rounded-md shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-20 border border-[var(--border-color)] min-w-[200px] transform translate-y-0">
@@ -291,12 +309,14 @@ export default function NavLinks() {
                   className={clsx(
                     "flex w-full items-center justify-between gap-2 rounded-md p-2 font-medium hover:bg-[var(--hover-bg)] text-[var(--text-primary)] hover:text-[var(--text-primary)] relative group",
                     {
-                      "bg-[var(--active-bg)] text-red-400": isRouteActive(item.href),
+                      "bg-[var(--active-bg)] text-red-400": isRouteActive(
+                        item.href
+                      ),
                     }
                   )}
                 >
                   <div className="flex items-center gap-2">
-                    <item.icon className="w-6 text-red-400"  />
+                    <item.icon className="w-6 text-red-400" />
                     {!isCollapsed && (
                       <>
                         <span className="text-xs">{item.name}</span>
@@ -348,7 +368,9 @@ export default function NavLinks() {
                       className={clsx(
                         "flex w-full items-center gap-2 rounded-md p-2 mt-1 font-medium hover:bg-[var(--hover-bg)] text-[var(--text-primary)] hover:text-[var(--text-primary)] text-xs",
                         {
-                          "bg-[var(--hover-bg)] text-red-400": isRouteActive(subitem.href),
+                          "bg-[var(--hover-bg)] text-red-400": isRouteActive(
+                            subitem.href
+                          ),
                         }
                       )}
                     >
@@ -367,5 +389,13 @@ export default function NavLinks() {
         </div>
       ))}
     </>
+  );
+}
+
+export default function NavLinks() {
+  return (
+    <Suspense fallback={<div>Cargando...</div>}>
+      <NavLinksContent />
+    </Suspense>
   );
 }

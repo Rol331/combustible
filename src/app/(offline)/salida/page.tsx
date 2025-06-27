@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, Suspense } from "react";
 import Button from "@/components/ui/button";
 import {
   MagnifyingGlassIcon,
@@ -45,7 +45,8 @@ const ALLOWED_FILE_TYPES = [
   "image/png",
 ];
 
-export default function ReporteSalidaPage() {
+// Componente que usa useSearchParams
+function SalidaForm() {
   const router = useRouter();
   const { user } = useAuth();
 
@@ -1781,5 +1782,44 @@ export default function ReporteSalidaPage() {
         </div>
       </form>
     </div>
+  );
+}
+
+// Componente de carga
+function SalidaFormSkeleton() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-950 to-gray-800 p-4">
+      <div className="w-full max-w-lg space-y-4">
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-1">
+            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
+              SC
+            </div>
+            <div>
+              <span className="text-xs font-semibold text-white">
+                Cargando...
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="bg-gray-900 rounded-xl shadow-2xl p-8 space-y-5 border border-gray-800">
+          <div className="animate-pulse space-y-4">
+            <div className="h-4 bg-gray-800 rounded w-3/4"></div>
+            <div className="h-10 bg-gray-800 rounded"></div>
+            <div className="h-4 bg-gray-800 rounded w-1/2"></div>
+            <div className="h-10 bg-gray-800 rounded"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Componente principal que maneja el Suspense
+export default function ReporteSalidaPage() {
+  return (
+    <Suspense fallback={<SalidaFormSkeleton />}>
+      <SalidaForm />
+    </Suspense>
   );
 }

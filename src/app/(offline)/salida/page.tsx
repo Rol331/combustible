@@ -49,6 +49,7 @@ const ALLOWED_FILE_TYPES = [
 function SalidaForm() {
   const router = useRouter();
   const { user } = useAuth();
+  const [isClient, setIsClient] = useState(false);
 
   const [yo, setYo] = useState(true);
   const searchParams = useSearchParams();
@@ -136,6 +137,11 @@ function SalidaForm() {
   const [showEquipoSearch, setShowEquipoSearch] = useState(false);
   const [equipoSearchTerm, setEquipoSearchTerm] = useState("");
   const [filteredEquipos, setFilteredEquipos] = useState<any[]>([]);
+
+  // Manejar la hidratación del lado del cliente
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   useEffect(() => {
     const cargarDatos = async () => {
@@ -868,6 +874,11 @@ function SalidaForm() {
       cargarInformeParaEdicion();
     }
   }, [isEditing, reporteSalidaId, cargarInformeParaEdicion]);
+
+  // No renderizar hasta que esté en el cliente
+  if (!isClient) {
+    return <SalidaFormSkeleton />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-gray-900 via-gray-950 to-gray-800 p-2">

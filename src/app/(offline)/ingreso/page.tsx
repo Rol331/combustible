@@ -39,11 +39,17 @@ const ALLOWED_FILE_TYPES = [
   "image/png",
 ];
 
-// Componente que usa useSearchParams
+// Componente que usa useSearchParams con manejo de hidratación
 function IngresoForm() {
   const router = useRouter();
   const { user } = useAuth();
   const [yo, setYo] = useState(true);
+  const [isClient, setIsClient] = useState(false);
+
+  // Manejar la hidratación del lado del cliente
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   const searchParams = useSearchParams();
   const isEditing = searchParams.get("edit") !== null;
@@ -977,6 +983,11 @@ function IngresoForm() {
       cargarInformeParaEdicion();
     }
   }, [isEditing, reporteIngresoId, cargarInformeParaEdicion]);
+
+  // No renderizar hasta que esté en el cliente
+  if (!isClient) {
+    return <IngresoFormSkeleton />;
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-950 to-gray-800 p-4">

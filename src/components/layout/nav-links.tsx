@@ -43,6 +43,12 @@ function NavLinksContent() {
   const [isMobile, setIsMobile] = useState(false);
   const { selectedRole, logout } = useAuth();
   const router = useRouter();
+  const [isClient, setIsClient] = useState(false);
+
+  // Manejar la hidratación del lado del cliente
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   // Query para obtener los accesos del rol seleccionado
   const { data: gruposAcceso = [], isLoading } = useQuery({
@@ -184,6 +190,11 @@ function NavLinksContent() {
       });
     }
   }, [pathname, links, isRouteActive]);
+
+  // No renderizar hasta que esté en el cliente
+  if (!isClient) {
+    return <div className="p-4 text-[var(--text-primary)]">Cargando...</div>;
+  }
 
   // Renderizado condicional
   if (isLoading) {

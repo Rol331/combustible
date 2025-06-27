@@ -1,0 +1,1787 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Button from "@/components/ui/button";
+import {
+  MagnifyingGlassIcon,
+  PaperClipIcon,
+  PlusIcon,
+  TrashIcon,
+  DocumentIcon,
+  HomeIcon,
+} from "@heroicons/react/24/outline";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  DBStore,
+  getCombustibles,
+  getEmpleados,
+  getMaquinarias,
+  getObras,
+  getRecursosActivoFijo,
+  getTanqueosCombustibles,
+  getUsuarios,
+  initDB,
+} from "@/lib/db/indexedDB";
+import { Combustible } from "@/types/combustible.types";
+import { TanqueoCombustible } from "@/types/tanqueoCombustible.types";
+import { Usuario } from "@/types/tipos.types";
+import { toast } from "react-hot-toast";
+import { useAuth } from "@/context/AuthContext";
+import { SalidaCombustibleInput } from "./salida.type";
+import { Empleado } from "@/types/empleado.types";
+import { Maquinaria, Obra } from "@/types/maquinaria.types";
+import { RecursoActivoFijo } from "@/types/recursoActivoFijo.types";
+import Image from "next/image";
+import Link from "next/link";
+
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const ALLOWED_FILE_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "image/jpeg",
+  "image/png",
+];
+
+export default function ReporteSalidaPage() {
+  const router = useRouter();
+  const { user } = useAuth();
+
+  const [yo, setYo] = useState(true);
+  const searchParams = useSearchParams();
+  const isEditing = searchParams.get("edit") !== null;
+  const reporteSalidaId = searchParams.get("edit");
+
+  const [salidaCombustible, setSalidaCombustible] =
+    useState<SalidaCombustibleInput>({
+      user_id: user?.id || "",
+      reportante_id: user?.id || "",
+      combustible_id: "",
+      cantidad_galones: 0,
+      notas: "",
+      imagenes: [],
+      horometro: 0,
+      responsable_id: "",
+      personal_id: "",
+      tanqueo_id: "",
+      recurso_activo_fijo_id: "",
+      maquinaria_id: "",
+      tipo_equipo: "",
+      equipo_id: "",
+      obra_id: "",
+      nombre_equipo_nuevo: "",
+      imagen_sustento: "",
+    });
+
+  const [fotoSustento, setFotoSustento] = useState<File | null>(null);
+  const [fotoSustentoOriginal, setFotoSustentoOriginal] = useState<{
+    filename: string;
+    data: string;
+    mimetype: string;
+  } | null>(null);
+  const [imagenesIncidentes, setImagenesIncidentes] = useState<File[]>([]);
+  const [archivosOriginales, setArchivosOriginales] = useState<
+    Array<{
+      id: string;
+      tipo: "imagen" | "documento";
+      url?: string;
+      filename: string;
+      thumbnailUrl?: string;
+      originalFile?: {
+        data: string;
+        mimetype: string;
+      };
+    }>
+  >([]);
+  const [errores, setErrores] = useState<any>({});
+  const [hasSubmitted, setHasSubmitted] = useState(false);
+
+  const [combustibles, setCombustibles] = useState<Combustible[]>([]);
+  const [tanqueosCombustibles, setTanqueosCombustibles] = useState<
+    TanqueoCombustible[]
+  >([]);
+  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [empleados, setEmpleados] = useState<Empleado[]>([]);
+  const [obras, setObras] = useState<Obra[]>([]);
+  const [maquinarias, setMaquinarias] = useState<Maquinaria[]>([]);
+  const [recursosActivoFijo, setRecursosActivoFijo] = useState<
+    RecursoActivoFijo[]
+  >([]);
+
+  // Estados para el select con buscador de usuarios
+  const [showUsuarioSearch, setShowUsuarioSearch] = useState(false);
+  const [usuarioSearchTerm, setUsuarioSearchTerm] = useState("");
+  const [filteredUsuarios, setFilteredUsuarios] = useState<Usuario[]>([]);
+
+  // Estados para el select con buscador de autorizado
+  const [showAutorizadoSearch, setShowAutorizadoSearch] = useState(false);
+  const [autorizadoSearchTerm, setAutorizadoSearchTerm] = useState("");
+  const [filteredAutorizados, setFilteredAutorizados] = useState<Usuario[]>([]);
+
+  // Estados para el select con buscador de empleados
+  const [showEmpleadoSearch, setShowEmpleadoSearch] = useState(false);
+  const [empleadoSearchTerm, setEmpleadoSearchTerm] = useState("");
+  const [filteredEmpleados, setFilteredEmpleados] = useState<Empleado[]>([]);
+
+  // Estados para el select con buscador de obras
+  const [showObraSearch, setShowObraSearch] = useState(false);
+  const [obraSearchTerm, setObraSearchTerm] = useState("");
+  const [filteredObras, setFilteredObras] = useState<Obra[]>([]);
+  const [isEquipoNuevo, setIsEquipoNuevo] = useState(false);
+
+  // Estados para el select con buscador de equipos
+  const [showEquipoSearch, setShowEquipoSearch] = useState(false);
+  const [equipoSearchTerm, setEquipoSearchTerm] = useState("");
+  const [filteredEquipos, setFilteredEquipos] = useState<any[]>([]);
+
+  useEffect(() => {
+    const cargarDatos = async () => {
+      try {
+        const [
+          combustiblesData,
+          tanqueosCombustiblesData,
+          usuariosData,
+          empleadosData,
+          obrasData,
+          maquinariasData,
+          recursosActivoFijoData,
+        ] = await Promise.all([
+          getCombustibles(),
+          getTanqueosCombustibles(),
+          getUsuarios(),
+          getEmpleados(),
+          getObras(),
+          getMaquinarias(),
+          getRecursosActivoFijo(),
+        ]);
+
+        setCombustibles(combustiblesData);
+        setTanqueosCombustibles(tanqueosCombustiblesData);
+        setUsuarios(usuariosData);
+        setEmpleados(empleadosData);
+        setFilteredUsuarios(usuariosData.filter((u) => u.id !== user?.id));
+        setFilteredEmpleados(empleadosData);
+        setObras(obrasData);
+        setMaquinarias(maquinariasData);
+        setRecursosActivoFijo(recursosActivoFijoData);
+        if (
+          combustiblesData.length === 0 ||
+          tanqueosCombustiblesData.length === 0 ||
+          usuariosData.length === 0 ||
+          empleadosData.length === 0 ||
+          obrasData.length === 0 ||
+          maquinariasData.length === 0 ||
+          recursosActivoFijoData.length === 0
+        ) {
+          toast.error(
+            "Algunos datos no están disponibles. El formulario puede tener funcionalidad limitada."
+          );
+        }
+      } catch (error) {
+        console.error("Error al cargar los datos de IndexedDB:", error);
+      }
+    };
+
+    void cargarDatos();
+  }, []);
+
+  // Filtrar usuarios basado en el término de búsqueda
+  useEffect(() => {
+    setFilteredUsuarios(
+      usuarios
+        .filter((u) => u.id !== user?.id) // Excluir al usuario actual
+        .filter((u) =>
+          `${u.nombres} ${u.apellidos}`
+            .toLowerCase()
+            .includes(usuarioSearchTerm.toLowerCase())
+        )
+    );
+  }, [usuarioSearchTerm, usuarios, user?.id]);
+
+  // Filtrar autorizados basado en el término de búsqueda
+  useEffect(() => {
+    setFilteredAutorizados(
+      usuarios.filter((u) =>
+        `${u.nombres} ${u.apellidos}`
+          .toLowerCase()
+          .includes(autorizadoSearchTerm.toLowerCase())
+      )
+    );
+  }, [autorizadoSearchTerm, usuarios]);
+
+  // Filtrar empleados basado en el término de búsqueda
+  useEffect(() => {
+    setFilteredEmpleados(
+      empleados.filter((e) =>
+        `${e.nombres} ${e.apellidos}`
+          .toLowerCase()
+          .includes(empleadoSearchTerm.toLowerCase())
+      )
+    );
+  }, [empleadoSearchTerm, empleados]);
+
+  // Filtrar obras basado en el término de búsqueda
+  useEffect(() => {
+    setFilteredObras(
+      obras.filter((o) =>
+        o.nombre.toLowerCase().includes(obraSearchTerm.toLowerCase())
+      )
+    );
+  }, [obraSearchTerm, obras]);
+
+  // Filtrar equipos basado en el término de búsqueda
+  useEffect(() => {
+    const equipos = listEquipos();
+
+    console.log({ equipos });
+    console.log(equipos.length);
+    setFilteredEquipos(
+      equipos.filter((equipo) =>
+        equipo.label.toLowerCase().includes(equipoSearchTerm.toLowerCase())
+      )
+    );
+  }, [
+    equipoSearchTerm,
+    salidaCombustible.obra_id,
+    salidaCombustible.combustible_id,
+    combustibles,
+    recursosActivoFijo,
+    maquinarias,
+    obras,
+  ]);
+
+  // Cerrar dropdown cuando se hace clic fuera
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (!target.closest(".usuario-search-container")) {
+        setShowUsuarioSearch(false);
+      }
+      if (!target.closest(".autorizado-search-container")) {
+        setShowAutorizadoSearch(false);
+      }
+      if (!target.closest(".empleado-search-container")) {
+        setShowEmpleadoSearch(false);
+      }
+      if (!target.closest(".obra-search-container")) {
+        setShowObraSearch(false);
+      }
+      if (!target.closest(".equipo-search-container")) {
+        setShowEquipoSearch(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  // Inicializar usuario_id con el usuario actual
+  useEffect(() => {
+    if (user?.id) {
+      setSalidaCombustible((prev) => ({
+        ...prev,
+        user_id: user.id,
+        reportante_id: user.id,
+      }));
+    }
+  }, [user?.id]);
+
+  // Filtrar tanqueos por combustible seleccionado
+  const tanqueosByCombustible = tanqueosCombustibles.filter((t) =>
+    salidaCombustible.combustible_id
+      ? t.combustible_id == salidaCombustible.combustible_id
+      : true
+  );
+
+  // Handlers para el select con buscador de usuarios
+  const handleUsuarioSelect = (usuarioId: string) => {
+    setSalidaCombustible({
+      ...salidaCombustible,
+      reportante_id: usuarioId,
+    });
+    setShowUsuarioSearch(false);
+    setUsuarioSearchTerm("");
+  };
+
+  // Handlers para el select con buscador de autorizado
+  const handleAutorizadoSelect = (usuarioId: string) => {
+    setSalidaCombustible({
+      ...salidaCombustible,
+      responsable_id: usuarioId,
+    });
+    setShowAutorizadoSearch(false);
+    setAutorizadoSearchTerm("");
+  };
+
+  // Handlers para el select con buscador de empleados
+  const handleEmpleadoSelect = (empleadoId: string) => {
+    setSalidaCombustible({
+      ...salidaCombustible,
+      personal_id: empleadoId,
+    });
+    setShowEmpleadoSearch(false);
+    setEmpleadoSearchTerm("");
+  };
+
+  // Handlers para el select con buscador de obras
+  const handleObraSelect = (obraId: string) => {
+    setSalidaCombustible({
+      ...salidaCombustible,
+      obra_id: obraId,
+    });
+    setShowObraSearch(false);
+    setObraSearchTerm("");
+  };
+
+  // Handlers para el select con buscador de equipos
+  const handleEquipoSelect = (equipoId: string) => {
+    changeEquipo(equipoId);
+    setShowEquipoSearch(false);
+    setEquipoSearchTerm("");
+  };
+
+  const validateFile = (file: File): boolean => {
+    if (file.size > MAX_FILE_SIZE) {
+      toast.error("El archivo no debe superar los 50MB");
+      return false;
+    }
+
+    if (!ALLOWED_FILE_TYPES.includes(file.type)) {
+      toast.error("Tipo de archivo no permitido");
+      return false;
+    }
+
+    return true;
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const newFiles = Array.from(e.target.files).filter(validateFile);
+
+      try {
+        // Convertir cada archivo a base64
+        const processedFiles = await Promise.all(
+          newFiles.map(async (file) => {
+            return new Promise<File>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const base64Data = reader.result as string;
+                if (!base64Data) {
+                  reject(
+                    new Error(
+                      `Error al convertir el archivo ${file.name} a base64`
+                    )
+                  );
+                  return;
+                }
+                // Crear un nuevo archivo con la propiedad base64
+                const fileWithBase64 = Object.assign(file, { base64Data });
+                resolve(fileWithBase64);
+              };
+              reader.onerror = () => {
+                reject(new Error(`Error al leer el archivo ${file.name}`));
+              };
+              reader.readAsDataURL(file);
+            });
+          })
+        );
+
+        setImagenesIncidentes((prev) => [...prev, ...processedFiles]);
+
+        // Actualizar salidaCombustible.imagenes con los archivos procesados
+        const imagenesData = processedFiles.map((file) => ({
+          tipo: file.type.startsWith("image/")
+            ? ("imagen" as const)
+            : ("documento" as const),
+          file: {
+            filename: file.name,
+            mimetype: file.type,
+            encoding: "base64",
+            data: (file as any).base64Data,
+          },
+        }));
+
+        setSalidaCombustible((prev) => ({
+          ...prev,
+          imagenes: [...prev.imagenes, ...imagenesData],
+        }));
+      } catch (error) {
+        console.error("Error al procesar los archivos:", error);
+        toast.error(
+          "Error al procesar los archivos. Por favor, intente nuevamente."
+        );
+      }
+    }
+  };
+
+  const removeFile = (
+    index: number,
+    isOriginal: boolean = false,
+    fileId?: string
+  ) => {
+    if (isOriginal && fileId) {
+      setArchivosOriginales((prev) => prev.filter((_, i) => i !== index));
+
+      // Actualizar salidaCombustible.imagenes eliminando el archivo original
+      setSalidaCombustible((prev) => ({
+        ...prev,
+        imagenes: prev.imagenes.filter((_, i) => i !== index),
+      }));
+    } else {
+      setImagenesIncidentes((prev) => prev.filter((_, i) => i !== index));
+
+      // Actualizar salidaCombustible.imagenes eliminando el archivo nuevo
+      // Necesitamos calcular el índice correcto considerando los archivos originales
+      const originalFilesCount = archivosOriginales.length;
+      const actualIndex = originalFilesCount + index;
+
+      setSalidaCombustible((prev) => ({
+        ...prev,
+        imagenes: prev.imagenes.filter((_, i) => i !== actualIndex),
+      }));
+    }
+  };
+
+  // Validación simple
+  const validar = () => {
+    const err: any = {};
+    if (!yo && !salidaCombustible.reportante_id)
+      err.usuario = "Seleccione el usuario reportante";
+    if (!salidaCombustible.responsable_id)
+      err.autorizado = "Seleccione el responsable";
+    if (!salidaCombustible.personal_id)
+      err.empleadoRecibido = "Seleccione el empleado recibido";
+    if (!salidaCombustible.obra_id) err.obra = "Seleccione la obra";
+    if (!salidaCombustible.combustible_id)
+      err.combustible = "Seleccione el combustible";
+    if (!salidaCombustible.tanqueo_id) err.tanque = "Seleccione el tanqueo";
+    if (
+      !salidaCombustible.maquinaria_id &&
+      !salidaCombustible.recurso_activo_fijo_id &&
+      !salidaCombustible.nombre_equipo_nuevo
+    )
+      err.maquinas = "Seleccione la maquinaria o ingrese una nueva";
+    if (
+      !salidaCombustible.cantidad_galones ||
+      parseFloat(salidaCombustible.cantidad_galones.toString()) <= 0
+    )
+      err.galones = "Ingrese la cantidad de galones";
+    if (
+      !salidaCombustible.horometro ||
+      parseFloat(salidaCombustible.horometro.toString()) <= 0
+    )
+      err.horometro = "Ingrese el horómetro";
+    if (!salidaCombustible.imagen_sustento)
+      err.fotoSustento = "Adjunte la foto sustento";
+    if (!salidaCombustible.notas.trim())
+      err.notas = "Ingrese las notas de la salida de combustible";
+    if (salidaCombustible.imagenes.length === 0)
+      err.imagenesIncidentes = "Adjunte imágenes de incidentes";
+    setErrores(err);
+    return Object.keys(err).length === 0;
+  };
+
+  // Validación en tiempo real (solo después del primer intento de envío)
+  const validarEnTiempoReal = () => {
+    if (!hasSubmitted) return;
+
+    const err: any = {};
+
+    // Usuario reportante
+    if (!yo && !salidaCombustible.reportante_id) {
+      err.usuario = "Seleccione el usuario reportante";
+    }
+
+    // Autorizado por
+    if (!salidaCombustible.responsable_id) {
+      err.autorizado = "Seleccione el responsable";
+    }
+
+    // Empleado recibido
+    if (!salidaCombustible.personal_id) {
+      err.empleadoRecibido = "Seleccione el empleado recibido";
+    }
+
+    // Obra
+    if (!salidaCombustible.obra_id) {
+      err.obra = "Seleccione la obra";
+    }
+
+    // Combustible
+    if (!salidaCombustible.combustible_id) {
+      err.combustible = "Seleccione el combustible";
+    }
+
+    // Tanqueo
+    if (!salidaCombustible.tanqueo_id) {
+      err.tanque = "Seleccione el tanqueo";
+    }
+
+    // Maquinaria
+    if (
+      !salidaCombustible.maquinaria_id &&
+      !salidaCombustible.recurso_activo_fijo_id &&
+      !salidaCombustible.nombre_equipo_nuevo
+    ) {
+      err.maquinas = "Seleccione la maquinaria o ingrese una nueva";
+    }
+
+    // Galones
+    if (
+      !salidaCombustible.cantidad_galones ||
+      parseFloat(salidaCombustible.cantidad_galones.toString()) <= 0
+    ) {
+      err.galones = "Ingrese la cantidad de galones";
+    }
+
+    // Horómetro
+    if (
+      !salidaCombustible.horometro ||
+      parseFloat(salidaCombustible.horometro.toString()) <= 0
+    ) {
+      err.horometro = "Ingrese el horómetro";
+    }
+
+    // Foto sustento
+    if (
+      !fotoSustento &&
+      !fotoSustentoOriginal &&
+      !(
+        typeof salidaCombustible.imagen_sustento === "object" &&
+        salidaCombustible.imagen_sustento !== null
+      )
+    ) {
+      err.fotoSustento = "Adjunte la foto sustento";
+    }
+
+    // Notas
+    if (!salidaCombustible.notas.trim()) {
+      err.notas = "Ingrese las notas de la salida de combustible";
+    }
+
+    // Imágenes de incidentes
+    if (salidaCombustible.imagenes.length === 0) {
+      err.imagenesIncidentes = "Adjunte imágenes de incidentes";
+    }
+
+    setErrores(err);
+  };
+
+  // Validar en tiempo real cuando cambien los campos (solo después del primer envío)
+  useEffect(() => {
+    validarEnTiempoReal();
+  }, [
+    hasSubmitted,
+    yo,
+    salidaCombustible.reportante_id,
+    salidaCombustible.responsable_id,
+    salidaCombustible.personal_id,
+    salidaCombustible.obra_id,
+    salidaCombustible.combustible_id,
+    salidaCombustible.tanqueo_id,
+    salidaCombustible.maquinaria_id,
+    salidaCombustible.recurso_activo_fijo_id,
+    salidaCombustible.nombre_equipo_nuevo,
+    salidaCombustible.cantidad_galones,
+    salidaCombustible.horometro,
+    salidaCombustible.imagen_sustento,
+    salidaCombustible.notas,
+    salidaCombustible.imagenes.length,
+  ]);
+
+  const getSelectedEquipo = ():
+    | {
+        id: string;
+        codigo: string;
+        nombre: string;
+      }
+    | undefined => {
+    if (salidaCombustible?.maquinaria_id) {
+      const foundMaquinaria = maquinarias.find(
+        (m) => m.id === salidaCombustible.maquinaria_id
+      );
+
+      if (foundMaquinaria) {
+        return {
+          id: foundMaquinaria.id,
+          codigo: foundMaquinaria.codigo,
+          nombre: foundMaquinaria.nombre,
+        };
+      }
+    } else if (salidaCombustible?.recurso_activo_fijo_id) {
+      const foundRecurso = recursosActivoFijo.find(
+        (r) => r.recurso_id === salidaCombustible.recurso_activo_fijo_id
+      );
+      if (foundRecurso) {
+        return {
+          id: foundRecurso.recurso_id,
+          codigo: foundRecurso.recurso_codigo,
+          nombre: foundRecurso.recurso_nombre,
+        };
+      }
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setHasSubmitted(true); // Activar validación en tiempo real
+    if (!validar()) return;
+
+    try {
+      let equipo = getSelectedEquipo();
+
+      const informeLocal = {
+        id: isEditing
+          ? reporteSalidaId
+            ? reporteSalidaId
+            : crypto.randomUUID()
+          : crypto.randomUUID(),
+        fecha: new Date().toISOString(),
+        reportante: usuarios.find(
+          (u) => u.id === salidaCombustible.reportante_id
+        ),
+        combustible: combustibles.find(
+          (c) => c.id === salidaCombustible.combustible_id
+        ),
+        cantidad_galones: salidaCombustible.cantidad_galones,
+        notas: salidaCombustible.notas,
+        ...(equipo && { equipo }),
+
+        ...(salidaCombustible?.nombre_equipo_nuevo && {
+          equipo_nuevo: salidaCombustible.nombre_equipo_nuevo,
+        }),
+        estado: "pendiente",
+        data: salidaCombustible,
+      };
+
+      const db = await initDB();
+      const transaction = db.transaction(DBStore.REPORTES_SALIDA, "readwrite");
+      const store = transaction.objectStore(DBStore.REPORTES_SALIDA);
+
+      if (isEditing && reporteSalidaId) {
+        // actualizar el informe
+        console.log("actualizando informe");
+        await store.put(informeLocal);
+      } else {
+        await store.add(informeLocal);
+      }
+
+      // alert("Formulario enviado correctamente");
+      router.push("/listasalida");
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  const recursosActivosFijosByObra = recursosActivoFijo.filter(
+    (recurso) => recurso.obra_id == salidaCombustible.obra_id
+  );
+
+  const maquinariasByObra = maquinarias.filter(
+    (maquinaria) => maquinaria.obra_id == salidaCombustible.obra_id
+  );
+
+  const listEquipos = () => {
+    console.log("Ejecutando la listaEquipos");
+
+    if (salidaCombustible.obra_id && salidaCombustible.combustible_id) {
+      const combustibleSelectedName = combustibles.find(
+        (c) => c.id === salidaCombustible.combustible_id
+      )?.nombre;
+
+      if (combustibleSelectedName == "Gasolina") {
+        return recursosActivosFijosByObra.map((recurso) => ({
+          value: recurso.recurso_id,
+          label: recurso.recurso_nombre,
+        }));
+      } else
+        return maquinariasByObra.map((maquinaria) => ({
+          value: maquinaria.id,
+          label: `${maquinaria.nombre} - ${maquinaria.codigo} - ${maquinaria.serie}`,
+        }));
+    }
+
+    return [];
+  };
+
+  const changeEquipo = (value: string) => {
+    const combustibleSelectedName = combustibles.find(
+      (c) => c.id === salidaCombustible.combustible_id
+    )?.nombre;
+
+    if (combustibleSelectedName == "Gasolina") {
+      setSalidaCombustible({
+        ...salidaCombustible,
+        recurso_activo_fijo_id: value,
+        maquinaria_id: "",
+        equipo_id: value,
+      });
+    } else {
+      setSalidaCombustible({
+        ...salidaCombustible,
+        maquinaria_id: value,
+        recurso_activo_fijo_id: "",
+        equipo_id: value,
+      });
+    }
+  };
+
+  const changeCombustible = (combustible_id: string) => {
+    const foundCombustible = combustibles.find((c) => c.id === combustible_id);
+
+    setSalidaCombustible({
+      ...salidaCombustible,
+      combustible_id: combustible_id,
+      tanqueo_id: "",
+      maquinaria_id: "",
+      recurso_activo_fijo_id: "",
+      equipo_id: "",
+      tipo_equipo:
+        foundCombustible?.nombre == "Gasolina"
+          ? "RECURSO_ACTIVO_FIJO"
+          : "MAQUINARIA",
+    });
+  };
+
+  // Cargar informe para edición
+  const cargarInformeParaEdicion = useCallback(async () => {
+    try {
+      if (!reporteSalidaId) {
+        console.error("No se proporcionó ID de informe para editar");
+        router.push("/listainforme");
+        return;
+      }
+
+      const db = await initDB();
+      const transaction = db.transaction(DBStore.REPORTES_SALIDA, "readonly");
+      const store = transaction.objectStore(DBStore.REPORTES_SALIDA);
+
+      const reporteSalida = await new Promise<any>((resolve, reject) => {
+        const request = store.get(reporteSalidaId);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => {
+          console.error("Error al obtener informe:", request.error);
+          reject(request.error);
+        };
+      });
+
+      if (!reporteSalida) {
+        console.error("No se encontró el informe con ID:", reporteSalidaId);
+        toast.error("No se encontró el informe a editar");
+        router.push("/listainforme");
+        return;
+      }
+
+      if (reporteSalida.estado === "sincronizado") {
+        toast.error("No se puede editar un informe ya sincronizado");
+        router.push("/listainforme");
+        return;
+      }
+
+      console.log(reporteSalida.data);
+
+      setSalidaCombustible({
+        ...reporteSalida.data,
+      });
+
+      // Procesar imágenes de incidentes originales si existen
+      if (
+        reporteSalida.data.imagenes &&
+        reporteSalida.data.imagenes.length > 0 &&
+        reporteSalida.estado !== "sincronizado"
+      ) {
+        const imagenesProcesadas = reporteSalida.data.imagenes.map(
+          (imagen: {
+            id?: string;
+            tipo: string;
+            url?: string;
+            filename?: string;
+            file?: {
+              data: string;
+              mimetype: string;
+              filename?: string;
+            };
+          }) => {
+            const esImagen =
+              imagen.tipo === "imagen" ||
+              (imagen.file?.mimetype &&
+                imagen.file.mimetype.startsWith("image/"));
+
+            const nombreArchivo =
+              imagen.file?.filename ||
+              imagen.filename ||
+              `imagen_${Date.now()}.${esImagen ? "jpg" : "pdf"}`;
+
+            return {
+              id: imagen.id || crypto.randomUUID(),
+              filename: nombreArchivo,
+              tipo: esImagen ? ("imagen" as const) : ("documento" as const),
+              originalFile: imagen.file
+                ? {
+                    data: imagen.file.data,
+                    mimetype:
+                      imagen.file.mimetype ||
+                      (esImagen ? "image/jpeg" : "application/pdf"),
+                  }
+                : undefined,
+            };
+          }
+        );
+
+        setArchivosOriginales(imagenesProcesadas);
+      }
+
+      // Procesar foto de sustento original si existe
+      if (reporteSalida.data.imagen_sustento) {
+        // Verificar si es el formato nuevo (objeto) o antiguo (string)
+        if (
+          typeof reporteSalida.data.imagen_sustento === "object" &&
+          reporteSalida.data.imagen_sustento !== null
+        ) {
+          // Formato nuevo: ya tiene filename y data
+          setSalidaCombustible((prev) => ({
+            ...prev,
+            imagen_sustento: reporteSalida.data.imagen_sustento,
+          }));
+        } else {
+          // Formato antiguo: solo string base64, generar nombre genérico
+          setFotoSustentoOriginal({
+            filename: `foto_sustento_${Date.now()}.jpg`,
+            data: reporteSalida.data.imagen_sustento,
+            mimetype: "image/jpeg",
+          });
+        }
+      }
+    } catch (error) {
+      console.error("Error al cargar el informe para edición:", error);
+      toast.error("Error al cargar el informe para edición");
+    } finally {
+      // setIsLoading(false);
+    }
+  }, [router, reporteSalidaId]);
+
+  useEffect(() => {
+    if (isEditing && reporteSalidaId) {
+      cargarInformeParaEdicion();
+    }
+  }, [isEditing, reporteSalidaId, cargarInformeParaEdicion]);
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-gray-900 via-gray-950 to-gray-800 p-2">
+      {/* Header */}
+      <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300 w-full max-w-xl mb-4">
+        <div className="flex items-center gap-1">
+          <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
+            IC
+          </div>
+          <div>
+            <span className="text-xs font-semibold text-white">
+              Crear reporte de salida de combustible
+            </span>
+          </div>
+        </div>
+        <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
+          <HomeIcon className="w-4 h-4 text-gray-300" />
+        </Link>
+      </div>
+
+      <form
+        className="bg-gray-900 rounded-xl shadow-2xl p-6 sm:p-8 w-full max-w-xl space-y-5 border border-gray-800"
+        onSubmit={handleSubmit}
+      >
+        {/* Usuario reportante */}
+        <div>
+          <div className="flex flex-row items-center justify-between gap-2 mb-1 w-full">
+            <label className="block text-sm font-medium text-zinc-200 min-w-max">
+              Usuario reportante *
+            </label>
+            <div className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={yo}
+                onChange={() => {
+                  const newYo = !yo;
+                  setYo(newYo);
+                  if (newYo) {
+                    // Cuando se marca "Yo", establecer el reportante_id con el usuario actual
+                    setSalidaCombustible({
+                      ...salidaCombustible,
+                      reportante_id: user?.id || "",
+                    });
+                  } else {
+                    // Cuando se desmarca "Yo", limpiar el reportante_id
+                    setSalidaCombustible({
+                      ...salidaCombustible,
+                      reportante_id: "",
+                    });
+                  }
+                }}
+                id="yo"
+                className="accent-green-500 w-4 h-4"
+              />
+              <label
+                htmlFor="yo"
+                className="text-sm text-zinc-300 cursor-pointer"
+              >
+                Yo
+              </label>
+            </div>
+          </div>
+          {/* select de usuarios */}
+          {!yo && (
+            <div className="relative usuario-search-container">
+              <div
+                className={`mt-2 w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 focus:ring-2 focus:border-green-500 transition cursor-pointer flex items-center justify-between ${
+                  hasSubmitted && errores.usuario
+                    ? "!border-red-500 focus:!ring-red-500"
+                    : "border-zinc-700 focus:ring-blue-500"
+                }`}
+                onClick={() => setShowUsuarioSearch(!showUsuarioSearch)}
+              >
+                <div className="flex flex-col">
+                  {usuarios.find(
+                    (u) => u.id === salidaCombustible.reportante_id
+                  ) ? (
+                    <>
+                      <span className="text-sm font-medium text-white">
+                        {
+                          usuarios.find(
+                            (u) => u.id === salidaCombustible.reportante_id
+                          )?.nombres
+                        }{" "}
+                        {
+                          usuarios.find(
+                            (u) => u.id === salidaCombustible.reportante_id
+                          )?.apellidos
+                        }
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-sm text-zinc-500">
+                      Seleccione el usuario reportante
+                    </span>
+                  )}
+                </div>
+                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              </div>
+
+              {showUsuarioSearch && (
+                <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-lg">
+                  <div className="p-2 border-b border-gray-800">
+                    <input
+                      type="text"
+                      className="w-full p-2 text-sm bg-gray-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500"
+                      placeholder="Buscar usuario..."
+                      value={usuarioSearchTerm}
+                      onChange={(e) => setUsuarioSearchTerm(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                  <div className="max-h-60 overflow-y-auto">
+                    {filteredUsuarios.length === 0 ? (
+                      <div className="p-2 text-sm text-center text-zinc-500">
+                        No se encontraron usuarios
+                      </div>
+                    ) : (
+                      filteredUsuarios.map((u) => (
+                        <div
+                          key={u.id}
+                          className="p-2 hover:bg-gray-800 cursor-pointer text-sm border-b border-gray-800"
+                          onClick={() => handleUsuarioSelect(u.id)}
+                        >
+                          <div className="font-medium text-white">
+                            {u.nombres} {u.apellidos}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {hasSubmitted && errores.usuario && (
+            <p className="text-xs text-red-400 mt-1">{errores.usuario}</p>
+          )}
+        </div>
+
+        {/* Autorizado por */}
+        <div>
+          <label className="block text-sm font-medium text-zinc-200">
+            Autorizado por *
+          </label>
+          <div className="relative autorizado-search-container">
+            <div
+              className={`mt-2 w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 focus:ring-2 focus:border-green-500 transition cursor-pointer flex items-center justify-between ${
+                hasSubmitted && errores.autorizado
+                  ? "!border-red-500 focus:!ring-red-500"
+                  : "border-zinc-700 focus:ring-blue-500"
+              }`}
+              onClick={() => setShowAutorizadoSearch(!showAutorizadoSearch)}
+            >
+              <div className="flex flex-col">
+                {usuarios.find(
+                  (u) => u.id === salidaCombustible.responsable_id
+                ) ? (
+                  <>
+                    <span className="text-sm font-medium text-white">
+                      {
+                        usuarios.find(
+                          (u) => u.id === salidaCombustible.responsable_id
+                        )?.nombres
+                      }{" "}
+                      {
+                        usuarios.find(
+                          (u) => u.id === salidaCombustible.responsable_id
+                        )?.apellidos
+                      }
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-sm text-zinc-500">
+                    Seleccione el usuario autorizado
+                  </span>
+                )}
+              </div>
+              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+            </div>
+
+            {showAutorizadoSearch && (
+              <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-lg">
+                <div className="p-2 border-b border-gray-800">
+                  <input
+                    type="text"
+                    className="w-full p-2 text-sm bg-gray-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500"
+                    placeholder="Buscar usuario..."
+                    value={autorizadoSearchTerm}
+                    onChange={(e) => setAutorizadoSearchTerm(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </div>
+                <div className="max-h-60 overflow-y-auto">
+                  {filteredAutorizados.length === 0 ? (
+                    <div className="p-2 text-sm text-center text-zinc-500">
+                      No se encontraron usuarios
+                    </div>
+                  ) : (
+                    filteredAutorizados.map((u) => (
+                      <div
+                        key={u.id}
+                        className="p-2 hover:bg-gray-800 cursor-pointer text-sm border-b border-gray-800"
+                        onClick={() => handleAutorizadoSelect(u.id)}
+                      >
+                        <div className="font-medium text-white">
+                          {u.nombres} {u.apellidos}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          {hasSubmitted && errores.autorizado && (
+            <p className="text-xs text-red-400 mt-1">{errores.autorizado}</p>
+          )}
+        </div>
+
+        {/* Empleado Recibido */}
+        <div>
+          <label className="block text-sm font-medium text-zinc-200">
+            Empleado Recibido *
+          </label>
+          <div className="relative empleado-search-container">
+            <div
+              className={`mt-2 w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 focus:ring-2 focus:border-green-500 transition cursor-pointer flex items-center justify-between ${
+                hasSubmitted && errores.empleadoRecibido
+                  ? "!border-red-500 focus:!ring-red-500"
+                  : "border-zinc-700 focus:ring-blue-500"
+              }`}
+              onClick={() => setShowEmpleadoSearch(!showEmpleadoSearch)}
+            >
+              <div className="flex flex-col">
+                {empleados.find(
+                  (e) => e.id === salidaCombustible.personal_id
+                ) ? (
+                  <>
+                    <span className="text-sm font-medium text-white">
+                      {
+                        empleados.find(
+                          (e) => e.id === salidaCombustible.personal_id
+                        )?.nombres
+                      }{" "}
+                      {
+                        empleados.find(
+                          (e) => e.id === salidaCombustible.personal_id
+                        )?.apellidos
+                      }
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-sm text-zinc-500">
+                    Seleccione el empleado recibido
+                  </span>
+                )}
+              </div>
+              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+            </div>
+
+            {showEmpleadoSearch && (
+              <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-lg">
+                <div className="p-2 border-b border-gray-800">
+                  <input
+                    type="text"
+                    className="w-full p-2 text-sm bg-gray-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500"
+                    placeholder="Buscar empleado..."
+                    value={empleadoSearchTerm}
+                    onChange={(e) => setEmpleadoSearchTerm(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </div>
+                <div className="max-h-60 overflow-y-auto">
+                  {filteredEmpleados.length === 0 ? (
+                    <div className="p-2 text-sm text-center text-zinc-500">
+                      No se encontraron empleados
+                    </div>
+                  ) : (
+                    filteredEmpleados.map((e) => (
+                      <div
+                        key={e.id}
+                        className="p-2 hover:bg-gray-800 cursor-pointer text-sm border-b border-gray-800"
+                        onClick={() => handleEmpleadoSelect(e.id)}
+                      >
+                        <div className="font-medium text-white">
+                          {e.nombres} {e.apellidos}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          {hasSubmitted && errores.empleadoRecibido && (
+            <p className="text-xs text-red-400 mt-1">
+              {errores.empleadoRecibido}
+            </p>
+          )}
+        </div>
+
+        {/* Obra */}
+        <div>
+          <label className="block text-sm font-medium text-zinc-200">
+            Obra *
+          </label>
+          <div className="relative obra-search-container">
+            <div
+              className={`mt-2 w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 focus:ring-2 focus:border-green-500 transition cursor-pointer flex items-center justify-between ${
+                hasSubmitted && errores.obra
+                  ? "!border-red-500 focus:!ring-red-500"
+                  : "border-zinc-700 focus:ring-blue-500"
+              }`}
+              onClick={() => setShowObraSearch(!showObraSearch)}
+            >
+              <div className="flex flex-col">
+                {obras.find((o) => o.id === salidaCombustible.obra_id) ? (
+                  <>
+                    <span className="text-sm font-medium text-white">
+                      {
+                        obras.find((o) => o.id === salidaCombustible.obra_id)
+                          ?.nombre
+                      }
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-sm text-zinc-500">
+                    Seleccione la obra
+                  </span>
+                )}
+              </div>
+              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+            </div>
+
+            {showObraSearch && (
+              <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-lg">
+                <div className="p-2 border-b border-gray-800">
+                  <input
+                    type="text"
+                    className="w-full p-2 text-sm bg-gray-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500"
+                    placeholder="Buscar obra..."
+                    value={obraSearchTerm}
+                    onChange={(e) => setObraSearchTerm(e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </div>
+                <div className="max-h-60 overflow-y-auto">
+                  {filteredObras.length === 0 ? (
+                    <div className="p-2 text-sm text-center text-zinc-500">
+                      No se encontraron obras
+                    </div>
+                  ) : (
+                    filteredObras.map((o) => (
+                      <div
+                        key={o.id}
+                        className="p-2 hover:bg-gray-800 cursor-pointer text-sm border-b border-gray-800"
+                        onClick={() => handleObraSelect(o.id)}
+                      >
+                        <div className="font-medium text-white">{o.nombre}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          {hasSubmitted && errores.obra && (
+            <p className="text-xs text-red-400 mt-1">{errores.obra}</p>
+          )}
+        </div>
+
+        {/* Combustible y Tanqueo */}
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-zinc-200">
+              Combustible *
+            </label>
+            <select
+              className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
+                hasSubmitted && errores.combustible
+                  ? "!border-red-500 focus:!ring-red-500"
+                  : "border-zinc-700 focus:ring-blue-500"
+              }`}
+              value={salidaCombustible.combustible_id}
+              onChange={(e) => changeCombustible(e.target.value)}
+            >
+              <option value="">Seleccione el combustible</option>
+              {combustibles.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+            {hasSubmitted && errores.combustible && (
+              <p className="text-xs text-red-400 mt-1">{errores.combustible}</p>
+            )}
+          </div>
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-zinc-200">
+              Tanqueo *
+            </label>
+            <select
+              className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
+                hasSubmitted && errores.tanque
+                  ? "!border-red-500 focus:!ring-red-500"
+                  : "border-zinc-700 focus:ring-blue-500"
+              }`}
+              disabled={!salidaCombustible.combustible_id}
+              value={salidaCombustible.tanqueo_id}
+              onChange={(e) =>
+                setSalidaCombustible({
+                  ...salidaCombustible,
+                  tanqueo_id: e.target.value,
+                })
+              }
+            >
+              <option value="">Seleccione el tanqueo</option>
+              {tanqueosByCombustible.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nombre}
+                </option>
+              ))}
+            </select>
+            {hasSubmitted && errores.tanque && (
+              <p className="text-xs text-red-400 mt-1">{errores.tanque}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Equipos */}
+        <div>
+          <label className="block text-sm font-medium text-zinc-200">
+            Maquinaria *
+          </label>
+          {!isEquipoNuevo ? (
+            <div className="flex items-center gap-2 mt-2">
+              <div className="relative equipo-search-container flex-1">
+                <div
+                  className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 focus:ring-2 focus:ring-green-500 focus:border-green-500 transition cursor-pointer flex items-center justify-between ${
+                    hasSubmitted && errores.maquinas
+                      ? "!border-red-500 focus:!ring-red-500"
+                      : "border-zinc-700 focus:ring-blue-500"
+                  }`}
+                  onClick={() => setShowEquipoSearch(!showEquipoSearch)}
+                >
+                  <div className="flex flex-col">
+                    {(() => {
+                      const equipos = listEquipos();
+                      const selectedEquipo = equipos.find(
+                        (equipo) =>
+                          equipo.value ===
+                          (salidaCombustible.recurso_activo_fijo_id ||
+                            salidaCombustible.maquinaria_id)
+                      );
+                      return selectedEquipo ? (
+                        <span className="text-sm font-medium text-white">
+                          {selectedEquipo.label}
+                        </span>
+                      ) : (
+                        <span className="text-sm text-zinc-500">
+                          Seleccione la maquinaria
+                        </span>
+                      );
+                    })()}
+                  </div>
+                  <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                </div>
+
+                {showEquipoSearch && (
+                  <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-lg">
+                    <div className="p-2 border-b border-gray-800">
+                      <input
+                        type="text"
+                        className="w-full p-2 text-sm bg-gray-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500"
+                        placeholder="Buscar maquinaria..."
+                        value={equipoSearchTerm}
+                        onChange={(e) => setEquipoSearchTerm(e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    </div>
+                    <div className="max-h-60 overflow-y-auto">
+                      {filteredEquipos.length === 0 ? (
+                        <div className="p-2 text-sm text-center text-zinc-500">
+                          No se encontraron equipos
+                        </div>
+                      ) : (
+                        filteredEquipos.map((equipo) => (
+                          <div
+                            key={equipo.value}
+                            className="p-2 hover:bg-gray-800 cursor-pointer text-sm border-b border-gray-800"
+                            onClick={() => handleEquipoSelect(equipo.value)}
+                          >
+                            <div className="font-medium text-white">
+                              {equipo.label}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEquipoNuevo(true);
+                  setEquipoSearchTerm("");
+                  setSalidaCombustible({
+                    ...salidaCombustible,
+                    maquinaria_id: "",
+                    recurso_activo_fijo_id: "",
+                  });
+                }}
+                className="text-blue-400 hover:bg-blue-900/30 rounded-full p-1 transition"
+              >
+                <PlusIcon className="w-5 h-5" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 mt-2">
+              <input
+                type="text"
+                className="flex-1 bg-gray-800 border border-zinc-700 rounded-lg p-2 text-zinc-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                value={salidaCombustible.nombre_equipo_nuevo}
+                onChange={(e) =>
+                  setSalidaCombustible({
+                    ...salidaCombustible,
+                    nombre_equipo_nuevo: e.target.value,
+                  })
+                }
+                placeholder="Ingrese la maquinaria"
+              />
+              <button
+                type="button"
+                onClick={() => setIsEquipoNuevo(false)}
+                className="text-red-400 hover:bg-red-900/30 rounded-full p-1 transition"
+              >
+                <TrashIcon className="w-5 h-5" />
+              </button>
+            </div>
+          )}
+          {hasSubmitted && errores.maquinas && (
+            <p className="text-xs text-red-400 mt-1">{errores.maquinas}</p>
+          )}
+        </div>
+
+        {/* Cantidad de Galones y Horometro */}
+        <div className="flex flex-col sm:flex-row gap-2">
+          {/* Cantidad de Galones */}
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-zinc-200">
+              Cantidad de Galones *
+            </label>
+            <input
+              type="number"
+              className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
+                hasSubmitted && errores.galones
+                  ? "!border-red-500 focus:!ring-red-500"
+                  : "border-zinc-700 focus:ring-blue-500"
+              }`}
+              value={salidaCombustible.cantidad_galones.toString()}
+              onChange={(e) =>
+                setSalidaCombustible({
+                  ...salidaCombustible,
+                  cantidad_galones: parseFloat(e.target.value),
+                })
+              }
+              min={0}
+            />
+            {hasSubmitted && errores.galones && (
+              <p className="text-xs text-red-400 mt-1">{errores.galones}</p>
+            )}
+          </div>
+          {/* Horometro */}
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-zinc-200">
+              Horometro *
+            </label>
+            <input
+              type="number"
+              className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
+                hasSubmitted && errores.horometro
+                  ? "!border-red-500 focus:!ring-red-500"
+                  : "border-zinc-700 focus:ring-blue-500"
+              }`}
+              value={salidaCombustible.horometro.toString()}
+              onChange={(e) =>
+                setSalidaCombustible({
+                  ...salidaCombustible,
+                  horometro: parseFloat(e.target.value),
+                })
+              }
+              min={0}
+            />
+            {hasSubmitted && errores.horometro && (
+              <p className="text-xs text-red-400 mt-1">{errores.horometro}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Foto Sustento Adjunto */}
+        <div>
+          <label className="block text-sm font-medium text-zinc-200">
+            Foto Sustento Adjunto *
+          </label>
+          <div className="mt-2">
+            <div
+              className={`relative bg-gray-800 border-2 border-dashed rounded-lg p-4 transition-all duration-300 hover:border-blue-500 hover:bg-gray-750 focus-within:border-blue-500 focus-within:bg-gray-750 ${
+                hasSubmitted && errores.fotoSustento
+                  ? "!border-red-500 hover:!border-red-400"
+                  : "border-zinc-600"
+              }`}
+            >
+              <input
+                type="file"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    const file = e.target.files[0];
+                    if (validateFile(file)) {
+                      setFotoSustento(file);
+                      // Convertir archivo a base64 y guardar en estado
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const base64Data = reader.result as string;
+                        if (base64Data) {
+                          setSalidaCombustible({
+                            ...salidaCombustible,
+                            imagen_sustento: {
+                              filename: file.name,
+                              data: base64Data,
+                            },
+                          });
+                          // Validar en tiempo real
+                          setErrores((prev: any) => ({
+                            ...prev,
+                            fotoSustento: undefined,
+                          }));
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }
+                  } else {
+                    // Si no hay archivo seleccionado, limpiar el estado
+                    setFotoSustento(null);
+                    setSalidaCombustible({
+                      ...salidaCombustible,
+                      imagen_sustento: "",
+                    });
+                    // Validar en tiempo real
+                    setErrores((prev: any) => ({
+                      ...prev,
+                      fotoSustento: "Adjunte la foto sustento",
+                    }));
+                  }
+                }}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                accept="image/*"
+              />
+              <div className="flex items-center justify-center gap-2 text-zinc-400">
+                <PaperClipIcon className="w-5 h-5" />
+                <span className="text-sm font-medium">
+                  {fotoSustento
+                    ? fotoSustento.name
+                    : fotoSustentoOriginal
+                    ? fotoSustentoOriginal.filename
+                    : typeof salidaCombustible.imagen_sustento === "object" &&
+                      salidaCombustible.imagen_sustento !== null
+                    ? (
+                        salidaCombustible.imagen_sustento as {
+                          filename: string;
+                          data: string;
+                        }
+                      ).filename
+                    : "Haz clic para seleccionar archivo"}
+                </span>
+              </div>
+              {(fotoSustento ||
+                fotoSustentoOriginal ||
+                (typeof salidaCombustible.imagen_sustento === "object" &&
+                  salidaCombustible.imagen_sustento !== null)) && (
+                <div className="mt-2 p-2 bg-gray-900 rounded border border-zinc-700 flex items-center justify-between">
+                  <span className="text-xs text-zinc-300 flex items-center gap-1">
+                    <DocumentIcon className="w-3 h-3" />
+                    {fotoSustento
+                      ? fotoSustento.name
+                      : fotoSustentoOriginal
+                      ? fotoSustentoOriginal.filename
+                      : typeof salidaCombustible.imagen_sustento === "object" &&
+                        salidaCombustible.imagen_sustento !== null
+                      ? (
+                          salidaCombustible.imagen_sustento as {
+                            filename: string;
+                            data: string;
+                          }
+                        ).filename
+                      : "Archivo de foto sustento"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFotoSustento(null);
+                      setFotoSustentoOriginal(null);
+                      setSalidaCombustible({
+                        ...salidaCombustible,
+                        imagen_sustento: "",
+                      });
+                      // Validar en tiempo real
+                      setErrores((prev: any) => ({
+                        ...prev,
+                        fotoSustento: "Adjunte la foto sustento",
+                      }));
+                    }}
+                    className="text-red-400 hover:text-red-300 transition-colors"
+                  >
+                    <TrashIcon className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+            {hasSubmitted && errores.fotoSustento && (
+              <p className="text-xs text-red-400 mt-1">
+                {errores.fotoSustento}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Notas e Incidentes */}
+        <div>
+          <label className="block text-sm font-medium text-zinc-200">
+            Notas e Incidentes*
+          </label>
+          <textarea
+            className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
+              hasSubmitted && errores.notas
+                ? "!border-red-500 focus:!ring-red-500"
+                : "border-zinc-700 focus:ring-blue-500"
+            }`}
+            value={salidaCombustible.notas}
+            onChange={(e) =>
+              setSalidaCombustible({
+                ...salidaCombustible,
+                notas: e.target.value,
+              })
+            }
+            maxLength={500}
+            placeholder="Ingrese las notas de la salida de combustible"
+          />
+          <div className="text-xs text-zinc-500 text-right">
+            {salidaCombustible.notas.length}/500
+          </div>
+          {hasSubmitted && errores.notas && (
+            <p className="text-xs text-red-400 mt-1">{errores.notas}</p>
+          )}
+        </div>
+
+        {/* Imágenes de Incidentes Adjuntas */}
+        <div className="space-y-2">
+          <h3 className="text-xs font-semibold text-white">
+            Imágenes de Incidentes Adjuntas *
+          </h3>
+          <div
+            className={`bg-gray-900 border rounded-lg p-3 ${
+              hasSubmitted && errores.imagenesIncidentes
+                ? "!border-red-500"
+                : "border-gray-800"
+            }`}
+          >
+            <div className="flex justify-end">
+              <input
+                type="file"
+                className="hidden"
+                id="imagenes-upload"
+                onChange={handleFileChange}
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                multiple
+              />
+              <Button
+                variant="info"
+                light
+                className="p-2 rounded-lg transition-colors duration-200 cursor-pointer gap-1.5 bg-gray-800 text-zinc-300 hover:bg-zinc-700"
+                type="button"
+                onClick={() =>
+                  document.getElementById("imagenes-upload")?.click()
+                }
+              >
+                <PaperClipIcon className="w-4 h-4" />
+                Seleccionar archivo
+              </Button>
+            </div>
+
+            {(imagenesIncidentes.length > 0 ||
+              archivosOriginales.length > 0) && (
+              <div className="mt-3 space-y-2">
+                <h4 className="text-xs font-medium text-zinc-400">
+                  Archivos a subir
+                </h4>
+                <div className="grid grid-cols-1 gap-2">
+                  {/* Archivos originales */}
+                  {archivosOriginales.map((file, index) => (
+                    <div
+                      key={`original-${file.id || index}`}
+                      className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                    >
+                      <div className="flex items-center gap-2">
+                        {file.tipo === "imagen" ? (
+                          <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                            {file.originalFile?.data ? (
+                              <div className="relative w-20 h-20">
+                                <Image
+                                  src={file.originalFile.data}
+                                  alt={file.filename}
+                                  fill
+                                  className="object-cover rounded"
+                                  onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    target.src = "/placeholder-image.png";
+                                  }}
+                                />
+                              </div>
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                                <DocumentIcon className="w-5 h-5" />
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <DocumentIcon className="w-5 h-5 text-zinc-400" />
+                        )}
+                        <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                          {file.filename}
+                        </span>
+                      </div>
+                      <Button
+                        variant="danger"
+                        light
+                        className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
+                        onClick={() => removeFile(index, true, file.id)}
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+
+                  {/* Nuevos archivos */}
+                  {imagenesIncidentes.map((file, index) => (
+                    <div
+                      key={`new-${index}-${file.name}`}
+                      className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                    >
+                      <div className="flex items-center gap-2">
+                        {file.type.startsWith("image/") ? (
+                          <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                            <Image
+                              src={(file as any).base64Data}
+                              alt={file.name}
+                              width={32}
+                              height={32}
+                              className="object-cover"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.src = "/placeholder-image.png";
+                              }}
+                            />
+                          </div>
+                        ) : (
+                          <DocumentIcon className="w-5 h-5 text-zinc-400" />
+                        )}
+                        <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                          {file.name}
+                        </span>
+                      </div>
+                      <Button
+                        variant="danger"
+                        light
+                        className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
+                        onClick={() => removeFile(index)}
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          {hasSubmitted && errores.imagenesIncidentes && (
+            <p className="text-xs text-red-400 mt-1">
+              {errores.imagenesIncidentes}
+            </p>
+          )}
+        </div>
+
+        {/* Botones */}
+        <div className="flex justify-end gap-2 mt-4">
+          <Button
+            type="button"
+            variant="danger"
+            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded shadow cursor-pointer"
+            onClick={() => router.back()}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded shadow cursor-pointer transition-all duration-200"
+          >
+            {isEditing ? "Actualizar Reporte" : "Guardar Reporte"}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,428 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "react-hot-toast";
+import {
+  ArrowPathIcon,
+  HomeIcon,
+  TrashIcon,
+  PencilIcon,
+} from "@heroicons/react/24/outline";
+import Link from "next/link";
+import Button from "@/components/ui/button";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
+// import { useSincronizarReporte } from "./useSincronizarInforme";
+import { useRouter } from "next/navigation";
+import { ReporteMaquinariaCompletoInput } from "@/types/reporte-maquinaria.types";
+import { ArchivoBase64, ArchivoStream } from "../informe/informe-offline.types";
+import { useAuth } from "@/context/AuthContext";
+import { DBStore, getItems, saveItems } from "@/lib/db/indexedDB";
+import { Usuario } from "@/types/tipos.types";
+import { Combustible } from "@/types/combustible.types";
+import { SalidaCombustibleInput } from "../salida/salida.type";
+import { useSincronizarSalida } from "./useSincronizarSalida";
+
+interface ReporteSalidaLocal {
+  id: string;
+  fecha: string;
+  reportante: Usuario;
+  combustible: Combustible;
+  cantidad_galones: number;
+  notas: string;
+  estado: "pendiente" | "sincronizado" | "error";
+  equipo: { id: string; codigo: string; nombre: string } | null;
+  equipo_nuevo: string | null;
+  data: SalidaCombustibleInput;
+}
+
+export default function ListaSalidaPage() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const [reportesSalida, setReportesSalida] = useState<ReporteSalidaLocal[]>(
+    []
+  );
+  const [isLoading, setIsLoading] = useState(true);
+  const [sincronizando, setSincronizando] = useState<string | null>(null);
+  const [archivosEliminados, setArchivosEliminados] = useState<string[]>([]);
+  const { createReporteSalidaCombustible } = useSincronizarSalida();
+
+  useEffect(() => {
+    cargarInformesLocales();
+  }, []);
+
+  const cargarInformesLocales = async () => {
+    try {
+      const reportes = await getItems<ReporteSalidaLocal>(
+        DBStore.REPORTES_SALIDA
+      );
+      setReportesSalida(reportes);
+    } catch (error) {
+      console.error("Error al cargar informes locales:", error);
+      toast.error("Error al cargar los informes guardados");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const eliminarInforme = async (id: string) => {
+    try {
+      const nuevosInformes = reportesSalida.filter((r) => r.id !== id);
+      await saveItems(DBStore.REPORTES_SALIDA, nuevosInformes);
+      setReportesSalida(nuevosInformes);
+      toast.success("Informe eliminado correctamente");
+    } catch (error) {
+      console.error("Error al eliminar informe:", error);
+      toast.error("Error al eliminar el informe");
+    }
+  };
+
+  const editarInforme = (informe: ReporteSalidaLocal) => {
+    router.push(`/salida?edit=${informe.id}`);
+  };
+
+  const validarInformeSalida = (reporteSalida: SalidaCombustibleInput) => {
+    try {
+      if (!reporteSalida.user_id) {
+        throw new Error("El usuario es requerido");
+      }
+
+      if (!reporteSalida.reportante_id) {
+        throw new Error("El reportante es requerido");
+      }
+
+      if (!reporteSalida.responsable_id) {
+        throw new Error("El responsable es requerido");
+      }
+
+      if (!reporteSalida.personal_id) {
+        throw new Error("El empleado recibido es requerido");
+      }
+
+      if (!reporteSalida.obra_id) {
+        throw new Error("La obra es requerida");
+      }
+
+      if (!reporteSalida.combustible_id) {
+        throw new Error("El combustible es requerido");
+      }
+
+      if (!reporteSalida.tanqueo_id) {
+        throw new Error("El tanqueo es requerido");
+      }
+
+      if (!reporteSalida.tipo_equipo) {
+        throw new Error("La maquinaria es requerida");
+      }
+
+      if (!reporteSalida.cantidad_galones) {
+        throw new Error("La cantidad de galones es requerida");
+      }
+
+      if (!reporteSalida.horometro) {
+        throw new Error("El horómetro es requerido");
+      }
+
+      if (!reporteSalida.imagen_sustento) {
+        throw new Error("El sustento es requerido");
+      }
+
+      if (!reporteSalida.notas) {
+        throw new Error("La nota es requerida");
+      }
+
+      if (!reporteSalida.imagenes || reporteSalida.imagenes.length === 0) {
+        throw new Error(
+          "Debe incluir al menos una imagen de incidente adjunta"
+        );
+      }
+    } catch (error: any) {
+      throw new Error(error.message);
+    }
+  };
+
+  // Convertir los archivos base64 a Promises de File
+  const archivosFiltrados = (
+    archivos: {
+      id?: string;
+      url?: string;
+      tipo?: "imagen" | "documento";
+      file?: {
+        filename: string;
+        mimetype: string;
+        encoding: string;
+        data: string; // Base64 data
+      } | null;
+    }[]
+  ) => {
+    try {
+      return Promise.all(
+        archivos
+          ?.filter((archivo) => !archivosEliminados.includes(archivo.id || ""))
+          .map(async (archivo) => {
+            if (archivo.file && "data" in archivo.file) {
+              const base64Data =
+                (archivo.file as any).data.split(",")[1] ||
+                (archivo.file as any).data;
+              const byteCharacters = atob(base64Data);
+              const byteArrays = [];
+
+              for (
+                let offset = 0;
+                offset < byteCharacters.length;
+                offset += 512
+              ) {
+                const slice = byteCharacters.slice(offset, offset + 512);
+                const byteNumbers = new Array(slice.length);
+
+                for (let i = 0; i < slice.length; i++) {
+                  byteNumbers[i] = slice.charCodeAt(i);
+                }
+
+                const byteArray = new Uint8Array(byteNumbers);
+                byteArrays.push(byteArray);
+              }
+
+              const blob = new Blob(byteArrays, {
+                type: (archivo.file as any).mimetype,
+              });
+              const file = new File([blob], (archivo.file as any).filename, {
+                type: (archivo.file as any).mimetype,
+              });
+
+              return {
+                id: archivo.id,
+                tipo: archivo.tipo || "documento",
+                file: Promise.resolve({
+                  filename: file.name,
+                  mimetype: file.type,
+                  encoding: "binary",
+                  createReadStream: () =>
+                    file.stream() as unknown as NodeJS.ReadableStream,
+                }),
+              };
+            }
+            return {
+              id: archivo.id,
+              tipo: archivo.tipo || "documento",
+              file: null,
+            };
+          }) || []
+      );
+    } catch (error: any) {
+      throw new Error(error.message);
+    }
+  };
+
+  const sincronizarInforme = async (reporteSalida: ReporteSalidaLocal) => {
+    if (!user) {
+      toast.error("Debe iniciar sesión para sincronizar informes");
+      router.push("/login");
+      return;
+    }
+
+    if (reporteSalida.estado === "sincronizado") {
+      toast.error("Este informe ya está sincronizado");
+      return;
+    }
+
+    setSincronizando(reporteSalida.id);
+    try {
+      validarInformeSalida(reporteSalida.data);
+
+      let imagenes = await archivosFiltrados(reporteSalida.data.imagenes);
+
+      const salidaCombustibleParams = {
+        user_id: reporteSalida.data.user_id,
+        reportante_id: reporteSalida.data.reportante_id,
+        combustible_id: reporteSalida.data.combustible_id,
+        cantidad_galones: reporteSalida.data.cantidad_galones,
+        notas: reporteSalida.data.notas,
+        imagenes: imagenes,
+        fecha_creacion: new Date(reporteSalida.fecha).toISOString(),
+        horometro: reporteSalida.data.horometro,
+        responsable_id: reporteSalida.data.responsable_id,
+        personal_id: reporteSalida.data.personal_id,
+        tanqueo_id: reporteSalida.data.tanqueo_id,
+        ...(reporteSalida.data.recurso_activo_fijo_id
+          ? {
+              recurso_activo_fijo_id: reporteSalida.data.recurso_activo_fijo_id,
+            }
+          : {}),
+        ...(reporteSalida.data.maquinaria_id
+          ? { maquinaria_id: reporteSalida.data.maquinaria_id }
+          : {}),
+        tipo_equipo: reporteSalida.data.tipo_equipo,
+        obra_id: reporteSalida.data.obra_id,
+        ...(reporteSalida.data.nombre_equipo_nuevo
+          ? { nombre_equipo_nuevo: reporteSalida.data.nombre_equipo_nuevo }
+          : {}),
+        imagen_sustento: reporteSalida.data.imagen_sustento,
+      };
+
+      const resultado = await createReporteSalidaCombustible(
+        salidaCombustibleParams as SalidaCombustibleInput
+      );
+
+      if (!resultado) {
+        throw new Error("No se recibió respuesta del servidor");
+      }
+
+      const nuevosInformes = reportesSalida.map((r) =>
+        r.id === reporteSalida.id
+          ? { ...r, estado: "sincronizado" as const }
+          : r
+      );
+
+      await saveItems(DBStore.REPORTES_SALIDA, nuevosInformes);
+      setReportesSalida(nuevosInformes);
+      setArchivosEliminados([]);
+
+      toast.success("Informe sincronizado correctamente");
+    } catch (error) {
+      console.error("Error al sincronizar informe:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Error al sincronizar el informe"
+      );
+    } finally {
+      setSincronizando(null);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-900 text-white">
+      <div className="max-w-md mx-auto p-3">
+        {/* Header */}
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
+          <div className="flex items-center gap-1">
+            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
+              IC
+            </div>
+            <div>
+              <span className="text-xs font-semibold text-white">
+                Reportes de Salida Guardados
+              </span>
+            </div>
+          </div>
+          <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
+            <HomeIcon className="w-4 h-4 text-gray-300" />
+          </Link>
+        </div>
+
+        {isLoading ? (
+          <div className="flex justify-center items-center h-64">
+            <LoadingSpinner size="lg" />
+          </div>
+        ) : reportesSalida.length === 0 ? (
+          <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
+            <p className="text-gray-400 text-xs">No hay informes guardados</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {reportesSalida.map((reporteSalida) => (
+              <div
+                key={reporteSalida.id}
+                className="bg-gray-800 border border-gray-800 rounded-lg p-3 shadow-sm hover:shadow-md transition-all duration-300"
+              >
+                <div className="flex flex-col space-y-2">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h3 className="text-xs font-medium text-white">
+                        {reporteSalida?.equipo
+                          ? reporteSalida.equipo.nombre
+                          : reporteSalida.equipo_nuevo}
+                      </h3>
+
+                      <p className="text-xs text-gray-400">
+                        {reporteSalida.reportante?.nombres}{" "}
+                        {reporteSalida.reportante?.apellidos}
+                      </p>
+
+                      <p className="text-xs text-gray-400">
+                        {new Date(reporteSalida.fecha).toLocaleDateString()}
+                      </p>
+
+                      <p className="text-xs text-gray-400">
+                        {reporteSalida.combustible.nombre}:{" "}
+                        {reporteSalida.cantidad_galones} galones
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md ${
+                        reporteSalida.estado === "sincronizado"
+                          ? "bg-emerald-900/50 text-emerald-400 border border-emerald-800"
+                          : reporteSalida.estado === "error"
+                          ? "bg-red-900/50 text-red-400 border border-red-800"
+                          : "bg-yellow-900/50 text-yellow-400 border border-yellow-800"
+                      }`}
+                    >
+                      {reporteSalida.estado === "sincronizado"
+                        ? "Sincronizado"
+                        : reporteSalida.estado === "error"
+                        ? "Error"
+                        : "Pendiente"}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-gray-400 line-clamp-2">
+                    {reporteSalida.notas}
+                  </p>
+
+                  <div className="flex justify-end gap-1.5">
+                    {reporteSalida.estado !== "sincronizado" && (
+                      <Button
+                        variant="info"
+                        light
+                        size="sm"
+                        onClick={() => editarInforme(reporteSalida)}
+                        className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                      >
+                        <PencilIcon className="w-3.5 h-3.5" />
+                        <span>Editar</span>
+                      </Button>
+                    )}
+                    {reporteSalida.estado === "pendiente" && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => sincronizarInforme(reporteSalida)}
+                        disabled={sincronizando === reporteSalida.id || !user}
+                        className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 cursor-pointer"
+                      >
+                        {sincronizando === reporteSalida.id ? (
+                          <>
+                            <LoadingSpinner size="sm" />
+                            <span>Sincronizando...</span>
+                          </>
+                        ) : !user ? (
+                          <>
+                            <span>Iniciar sesión para sincronizar</span>
+                          </>
+                        ) : (
+                          <>
+                            <ArrowPathIcon className="w-3.5 h-3.5" />
+                            <span>Sincronizar</span>
+                          </>
+                        )}
+                      </Button>
+                    )}
+                    <Button
+                      variant="danger"
+                      light
+                      size="sm"
+                      onClick={() => eliminarInforme(reporteSalida.id)}
+                      className="p-1.5 bg-gray-900 text-red-400 hover:bg-gray-700 cursor-pointer"
+                    >
+                      <TrashIcon className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

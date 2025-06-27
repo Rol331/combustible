@@ -39,11 +39,6 @@ const ALLOWED_FILE_TYPES = [
   "image/png",
 ];
 
-const tiposGuiaRemision = [
-  { id: "PROPIO", nombre: "Propio" },
-  { id: "PROVEEDOR", nombre: "Proveedor" },
-];
-
 export default function ReporteIngresoPage() {
   const router = useRouter();
   const { user } = useAuth();
@@ -69,7 +64,6 @@ export default function ReporteIngresoPage() {
       ordenes_compra: [""],
     });
 
-  const [galones, setGalones] = useState("");
   const [guiaArchivo, setGuiaArchivo] = useState<File | null>(null);
   const [guiaArchivoOriginal, setGuiaArchivoOriginal] = useState<{
     filename: string;
@@ -77,7 +71,6 @@ export default function ReporteIngresoPage() {
     mimetype: string;
   } | null>(null);
   const [documentosAdjuntos, setDocumentosAdjuntos] = useState<File[]>([]);
-  const [notas, setNotas] = useState("");
   const [imagenesAdjuntas, setImagenesAdjuntas] = useState<File[]>([]);
   const [archivosOriginales, setArchivosOriginales] = useState<
     Array<{
@@ -852,8 +845,6 @@ export default function ReporteIngresoPage() {
         router.push("/listainforme");
         return;
       }
-
-      console.log(reporteIngreso.data);
 
       setIngresoCombustible({
         ...reporteIngreso.data,

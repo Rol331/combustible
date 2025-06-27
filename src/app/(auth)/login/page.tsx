@@ -60,11 +60,13 @@ export default function LoginPage() {
         throw new Error("El servicio de autenticación no está disponible");
       }
       const response = await authService.login(email, password);
+
+      console.log(response);
       const userData = {
         id: response.id,
         name: response.nombresA,
         email: response.usuario,
-        role: response.role.nombre,
+        // role: response.role.nombre,
       };
 
       await auth.login(response.token, userData);
@@ -241,22 +243,6 @@ export default function LoginPage() {
             >
               Iniciar sesión
             </button>
-
-            <div className="flex justify-end">
-              <Link href="/panel">
-                <Button
-                  variant="secondary"
-                  outline
-                  className="bg-gray-700/50 border-gray-600/50 text-gray-300 hover:bg-gray-600/50 hover:text-white backdrop-blur-sm"
-                >
-                  <DevicePhoneMobileIcon
-                    strokeWidth={2}
-                    className="w-4 h-4 mr-2"
-                  />
-                  Version Offline
-                </Button>
-              </Link>
-            </div>
           </form>
         </div>
       </div>

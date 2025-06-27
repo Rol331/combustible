@@ -1,6 +1,12 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
 import { UsuarioRol } from "@/services/rolService";
 import { authService } from "@/services/authService";
 import { rolService } from "@/services/rolService";
@@ -10,7 +16,7 @@ interface User {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role?: string;
 }
 
 interface AuthContextType {
@@ -32,12 +38,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isOffline, setIsOffline] = useState(false);
 
   const logout = useCallback(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
 
     // Eliminar el token de la cookie
-    document.cookie = "auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    document.cookie = "selectedRole=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    
+    document.cookie =
+      "auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie =
+      "selectedRole=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+
     // Eliminar el usuario y rol de localStorage
     localStorage.removeItem("user");
     localStorage.removeItem("selectedRole");
@@ -48,24 +56,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [setUser, setSelectedRole]);
 
   const checkAndRestoreSession = useCallback(async () => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
 
     try {
       // Primero intentar obtener el token del localStorage (PWA)
       const storedToken = localStorage.getItem("auth_token");
       const refreshTokenData = localStorage.getItem("refresh_token");
-      
+
       if (!storedToken && !refreshTokenData) return;
 
       if (refreshTokenData) {
         const { token, expiresAt } = JSON.parse(refreshTokenData);
-        
+
         // Si el token ha expirado, intentar refrescarlo
         if (new Date(expiresAt) < new Date()) {
           const newToken = await authService.refreshToken();
           if (newToken) {
             // Guardar en ambos lugares para PWA
-            document.cookie = `auth_token=${newToken}; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`;
+            document.cookie = `auth_token=${newToken}; path=/; max-age=${
+              30 * 24 * 60 * 60
+            }; SameSite=Lax`;
             localStorage.setItem("auth_token", newToken);
           } else {
             logout();
@@ -73,7 +83,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         } else {
           // Si el token no ha expirado, asegurarse de que esté en ambos lugares
-          document.cookie = `auth_token=${token}; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`;
+          document.cookie = `auth_token=${token}; path=/; max-age=${
+            30 * 24 * 60 * 60
+          }; SameSite=Lax`;
           localStorage.setItem("auth_token", token);
         }
       }
@@ -89,17 +101,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (storedRole) {
         const role = JSON.parse(storedRole);
         setSelectedRole(role);
-        document.cookie = `selectedRole=${JSON.stringify(role)}; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`;
+        document.cookie = `selectedRole=${JSON.stringify(
+          role
+        )}; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`;
       }
     } catch (error) {
-      console.error('Error al restaurar la sesión:', error);
+      console.error("Error al restaurar la sesión:", error);
       logout();
     }
   }, [logout]);
 
   useEffect(() => {
     // Solo ejecutar en el cliente
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
 
     // Verificar y restaurar la sesión al iniciar
     checkAndRestoreSession();
@@ -114,48 +128,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsOffline(true);
     };
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
 
     // Verificar estado inicial
     setIsOffline(!navigator.onLine);
 
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
   }, [checkAndRestoreSession]);
 
   const syncAuth = async () => {
-    if (typeof window === 'undefined' || !authService) return;
+    if (typeof window === "undefined" || !authService) return;
 
     try {
       const refreshTokenData = localStorage.getItem("refresh_token");
       if (!refreshTokenData) return;
 
       const { token, expiresAt } = JSON.parse(refreshTokenData);
-      
+
       // Si el token ha expirado, intentar refrescarlo
       if (new Date(expiresAt) < new Date()) {
         const newToken = await authService.refreshToken();
         if (newToken) {
-          document.cookie = `auth_token=${newToken}; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`;
+          document.cookie = `auth_token=${newToken}; path=/; max-age=${
+            30 * 24 * 60 * 60
+          }; SameSite=Lax`;
         }
       } else {
         // Si el token no ha expirado, actualizar la cookie con el token actual
-        document.cookie = `auth_token=${token}; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`;
+        document.cookie = `auth_token=${token}; path=/; max-age=${
+          30 * 24 * 60 * 60
+        }; SameSite=Lax`;
       }
     } catch (error) {
-      console.error('Error al sincronizar autenticación:', error);
+      console.error("Error al sincronizar autenticación:", error);
     }
   };
 
   const login = async (token: string, userData: User) => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
 
     // Guardar el token en una cookie con expiración de 30 días
-    document.cookie = `auth_token=${token}; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`;
-    
+    document.cookie = `auth_token=${token}; path=/; max-age=${
+      30 * 24 * 60 * 60
+    }; SameSite=Lax`;
+
     // Guardar el usuario en localStorage
     localStorage.setItem("user", JSON.stringify(userData));
     setUser(userData);
@@ -164,41 +184,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem("lastLogin", Date.now().toString());
 
     // Cargar roles y accesos después del login
-    try {
-      if (userData.id) {
-        // Limpiar la caché de accesos antes de cargar nuevos datos
-        await clearAccesosByRol();
-        
-        const roles = await rolService.getRolesByUsuario(userData.id);
-        if (roles && roles.length > 0) {
-          // Cargar accesos para cada rol
-          await Promise.all(
-            roles.map(async (rol) => {
-              try {
-                const accesos = await rolService.getAccesosByRol(rol.rol_id.id);
-                if (accesos && accesos.length > 0) {
-                  await saveAccesosByRol(rol.rol_id.id, accesos);
-                }
-              } catch (error) {
-                console.error(`Error al cargar accesos para el rol ${rol.rol_id.id}:`, error);
-              }
-            })
-          );
-        }
-      }
-    } catch (error) {
-      console.error('Error al cargar roles y accesos después del login:', error);
-    }
+    // try {
+    //   if (userData.id) {
+    //     // Limpiar la caché de accesos antes de cargar nuevos datos
+    //     await clearAccesosByRol();
+
+    //     const roles = await rolService.getRolesByUsuario(userData.id);
+    //     if (roles && roles.length > 0) {
+    //       // Cargar accesos para cada rol
+    //       await Promise.all(
+    //         roles.map(async (rol) => {
+    //           try {
+    //             const accesos = await rolService.getAccesosByRol(rol.rol_id.id);
+    //             if (accesos && accesos.length > 0) {
+    //               await saveAccesosByRol(rol.rol_id.id, accesos);
+    //             }
+    //           } catch (error) {
+    //             console.error(
+    //               `Error al cargar accesos para el rol ${rol.rol_id.id}:`,
+    //               error
+    //             );
+    //           }
+    //         })
+    //       );
+    //     }
+    //   }
+    // } catch (error) {
+    //   console.error(
+    //     "Error al cargar roles y accesos después del login:",
+    //     error
+    //   );
+    // }
   };
 
   const handleSetSelectedRole = async (rol: UsuarioRol) => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
 
     return new Promise<void>((resolve) => {
       // Guardar el rol en localStorage
       localStorage.setItem("selectedRole", JSON.stringify(rol));
       // Guardar el rol en una cookie
-      document.cookie = `selectedRole=${JSON.stringify(rol)}; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`;
+      document.cookie = `selectedRole=${JSON.stringify(rol)}; path=/; max-age=${
+        30 * 24 * 60 * 60
+      }; SameSite=Lax`;
       setSelectedRole(rol);
       resolve();
     });
@@ -214,7 +242,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSelectedRole: handleSetSelectedRole,
         isAuthenticated: !!user,
         isOffline,
-        syncAuth
+        syncAuth,
       }}
     >
       {children}

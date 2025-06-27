@@ -24,34 +24,23 @@ interface TipoRecurso {
 
 // Definición de los stores disponibles
 export enum DBStore {
-  MAQUINARIAS = "maquinarias",
   ROLES = "roles",
-  EMPLEADOS = "empleados",
   CARGOS = "cargos",
-  TIPO_MAQUINARIAS = "tipoMaquinarias",
-  TIPO_COMBUSTIBLES = "tipoCombustibles",
-  OBRAS = "obras",
-  REPORTE_TIPOS = "reporteTipos",
-  SISTEMA_MAQUINARIAS = "sistemaMaquinarias",
-  RECURSOS = "recursos",
-  USUARIOS = "usuarios",
-  TIPOS = "tipos",
   USER_ROLES = "user_roles",
   ACCESOS_BY_ROL = "accesos_by_rol",
-  UNIDADES = "unidades",
-  TIPO_RECURSOS = "tipoRecursos",
-  REPORTES = "reportes",
-  REPORTES_PREDICTIVOS = "reportes_predictivos",
-  INFORME = "informe",
   COMBUSTIBLES = "combustibles",
   TANQUEOS_COMBUSTIBLES = "tanqueosCombustibles",
+  USUARIOS = "usuarios",
+  EMPLEADOS = "empleados",
+  OBRAS = "obras",
+  MAQUINARIAS = "maquinarias",
   RECURSOS_ACTIVOS_FIJOS = "recursosActivosFijos",
   REPORTES_INGRESO = "reportesIngreso",
   REPORTES_SALIDA = "reportesSalida",
 }
 
-const DB_NAME = "velimaqDB";
-const DB_VERSION = 17;
+const DB_NAME = "InaCombustibleDB";
+const DB_VERSION = 1;
 
 // Variables para control de estado
 let dbInstance: IDBDatabase | null = null;
@@ -454,31 +443,6 @@ export const getCargos = async (): Promise<Cargo[]> => {
   return getItems<Cargo>(DBStore.CARGOS);
 };
 
-// Funciones específicas para tipos de maquinaria
-export const saveTipoMaquinarias = async (
-  tipoMaquinarias: TipoMaquinaria[]
-): Promise<void> => {
-  return saveItems<TipoMaquinaria>(DBStore.TIPO_MAQUINARIAS, tipoMaquinarias);
-};
-
-export const getTipoMaquinarias = async (): Promise<TipoMaquinaria[]> => {
-  return getItems<TipoMaquinaria>(DBStore.TIPO_MAQUINARIAS);
-};
-
-// Funciones específicas para tipos de combustible
-export const saveTipoCombustibles = async (
-  tipoCombustibles: TipoCombustible[]
-): Promise<void> => {
-  return saveItems<TipoCombustible>(
-    DBStore.TIPO_COMBUSTIBLES,
-    tipoCombustibles
-  );
-};
-
-export const getTipoCombustibles = async (): Promise<TipoCombustible[]> => {
-  return getItems<TipoCombustible>(DBStore.TIPO_COMBUSTIBLES);
-};
-
 // Funciones específicas para obras
 export const saveObras = async (obras: Obra[]): Promise<void> => {
   await saveItems<Obra>(DBStore.OBRAS, obras);
@@ -486,52 +450,6 @@ export const saveObras = async (obras: Obra[]): Promise<void> => {
 
 export const getObras = async (): Promise<Obra[]> => {
   return await getItems<Obra>(DBStore.OBRAS);
-};
-
-// Funciones específicas para tipos de reporte
-export const saveReporteTipos = async (
-  reporteTipos: TipoReporte[]
-): Promise<void> => {
-  await saveItems<TipoReporte>(DBStore.REPORTE_TIPOS, reporteTipos);
-};
-
-export const getReporteTipos = async (): Promise<TipoReporte[]> => {
-  return await getItems<TipoReporte>(DBStore.REPORTE_TIPOS);
-};
-
-export const getRecursos = async (): Promise<Recurso[]> => {
-  return await getItems<Recurso>(DBStore.RECURSOS);
-};
-
-export const saveRecursos = async (recursos: Recurso[]): Promise<void> => {
-  return saveItems<Recurso>(DBStore.RECURSOS, recursos);
-};
-
-export const searchRecursos = async (query: string): Promise<Recurso[]> => {
-  const recursos = await getRecursos();
-  const searchTerms = query
-    .toLowerCase()
-    .split(" ")
-    .filter((term) => term.length > 0);
-
-  return recursos.filter((recurso) => {
-    const nombreLower = recurso.nombre.toLowerCase();
-    const codigoLower = recurso.codigo.toLowerCase();
-
-    // Si no hay términos de búsqueda, devolver todos los recursos
-    if (searchTerms.length === 0) {
-      return true;
-    }
-
-    // Verificar si todos los términos de búsqueda coinciden en el nombre o código
-    return searchTerms.every(
-      (term) => nombreLower.includes(term) || codigoLower.includes(term)
-    );
-  });
-};
-
-export const getSistemaMaquinarias = async (): Promise<SistemaMaquinaria[]> => {
-  return await getItems<SistemaMaquinaria>(DBStore.SISTEMA_MAQUINARIAS);
 };
 
 // Añadir las funciones para usuarios
@@ -685,110 +603,6 @@ export const getAccesosByRol = async (rolId: string): Promise<Acceso[]> => {
   }
 };
 
-// Funciones específicas para unidades
-export const saveUnidades = async (unidades: Unidad[]): Promise<void> => {
-  return saveItems(DBStore.UNIDADES, unidades);
-};
-
-export const getUnidades = async (): Promise<Unidad[]> => {
-  return getItems(DBStore.UNIDADES);
-};
-
-export const getUnidadById = async (
-  id: string
-): Promise<Unidad | undefined> => {
-  return getItemById(DBStore.UNIDADES, id);
-};
-
-// Funciones específicas para tipos de recurso
-export const saveTipoRecursos = async (
-  tipoRecursos: TipoRecurso[]
-): Promise<void> => {
-  return saveItems(DBStore.TIPO_RECURSOS, tipoRecursos);
-};
-
-export const getTipoRecursos = async (): Promise<TipoRecurso[]> => {
-  return getItems(DBStore.TIPO_RECURSOS);
-};
-
-export const getTipoRecursoById = async (
-  id: string
-): Promise<TipoRecurso | undefined> => {
-  return getItemById(DBStore.TIPO_RECURSOS, id);
-};
-
-export const getReportesPredictivos = async (): Promise<any[]> => {
-  const db = await initDB();
-  const transaction = db.transaction(DBStore.REPORTES_PREDICTIVOS, "readonly");
-  const store = transaction.objectStore(DBStore.REPORTES_PREDICTIVOS);
-
-  return new Promise((resolve, reject) => {
-    const request = store.getAll();
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
-export const getReportePredictivo = async (id: string): Promise<any> => {
-  const db = await initDB();
-  const transaction = db.transaction(DBStore.REPORTES_PREDICTIVOS, "readonly");
-  const store = transaction.objectStore(DBStore.REPORTES_PREDICTIVOS);
-
-  return new Promise((resolve, reject) => {
-    const request = store.get(id);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
-export const addReportePredictivo = async (reporte: any): Promise<void> => {
-  const db = await initDB();
-  const transaction = db.transaction(DBStore.REPORTES_PREDICTIVOS, "readwrite");
-  const store = transaction.objectStore(DBStore.REPORTES_PREDICTIVOS);
-
-  return new Promise((resolve, reject) => {
-    const request = store.add(reporte);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
-};
-
-export const updateReportePredictivo = async (reporte: any): Promise<void> => {
-  const db = await initDB();
-  const transaction = db.transaction(DBStore.REPORTES_PREDICTIVOS, "readwrite");
-  const store = transaction.objectStore(DBStore.REPORTES_PREDICTIVOS);
-
-  return new Promise((resolve, reject) => {
-    const request = store.put(reporte);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
-};
-
-export const deleteReportePredictivo = async (id: string): Promise<void> => {
-  const db = await initDB();
-  const transaction = db.transaction(DBStore.REPORTES_PREDICTIVOS, "readwrite");
-  const store = transaction.objectStore(DBStore.REPORTES_PREDICTIVOS);
-
-  return new Promise((resolve, reject) => {
-    const request = store.delete(id);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
-};
-
-export const getReportes = async (): Promise<any[]> => {
-  const db = await initDB();
-  const transaction = db.transaction(DBStore.REPORTES, "readonly");
-  const store = transaction.objectStore(DBStore.REPORTES);
-
-  return new Promise((resolve, reject) => {
-    const request = store.getAll();
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
 export const getReportesIngreso = async (): Promise<any[]> => {
   const db = await initDB();
   const transaction = db.transaction(DBStore.REPORTES_INGRESO, "readonly");
@@ -805,18 +619,6 @@ export const getReportesSalida = async (): Promise<any[]> => {
   const db = await initDB();
   const transaction = db.transaction(DBStore.REPORTES_SALIDA, "readonly");
   const store = transaction.objectStore(DBStore.REPORTES_SALIDA);
-
-  return new Promise((resolve, reject) => {
-    const request = store.getAll();
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-};
-
-export const getInformes = async (): Promise<any[]> => {
-  const db = await initDB();
-  const transaction = db.transaction(DBStore.INFORME, "readonly");
-  const store = transaction.objectStore(DBStore.INFORME);
 
   return new Promise((resolve, reject) => {
     const request = store.getAll();

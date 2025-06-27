@@ -9,30 +9,18 @@ import {
 } from "@/lib/db/indexedDB";
 import { getCookie } from "@/lib/client-cookies";
 import { useAuth } from "@/context/AuthContext";
-import {
-  TipoMaquinaria,
-  TipoCombustible,
-  Maquinaria,
-} from "@/types/maquinaria.types";
+import { Maquinaria } from "@/types/maquinaria.types";
 import { Cargo, Empleado } from "@/types/empleado.types";
-import { SistemaMaquinaria } from "@/types/reporte-maquinaria.types";
-import { Recurso, Obra, TipoReporte, Usuario } from "@/types/tipos.types";
+import { Obra, Usuario } from "@/types/tipos.types";
 import { rolService } from "@/services/rolService";
 import { Rol } from "@/types/rol.types";
 import {
-  LIST_TIPO_MAQUINARIAS,
-  LIST_TIPO_COMBUSTIBLES,
   LIST_OBRAS,
   LIST_CARGOS,
   LIST_MAQUINARIAS,
   LIST_ROLES,
-  LIST_REPORTE_TIPOS,
-  LIST_SISTEMA_MAQUINARIAS,
-  LIST_RECURSOS,
   LIST_USUARIOS,
   LIST_EMPLEADOS,
-  LIST_UNIDADES,
-  LIST_TIPO_RECURSOS,
   LIST_COMBUSTIBLES,
   LIST_TANQUEOS_COMBUSTIBLES,
   LIST_RECURSOS_ACTIVOS_FIJOS,
@@ -136,19 +124,12 @@ export async function loadInitialData() {
     // Verificar que todos los stores necesarios existan
     const requiredStores = [
       DBStore.ROLES,
-      DBStore.TIPO_MAQUINARIAS,
-      DBStore.TIPO_COMBUSTIBLES,
       DBStore.OBRAS,
       DBStore.CARGOS,
       DBStore.MAQUINARIAS,
-      DBStore.REPORTE_TIPOS,
-      DBStore.SISTEMA_MAQUINARIAS,
-      DBStore.RECURSOS,
       DBStore.USUARIOS,
       DBStore.EMPLEADOS,
       DBStore.ACCESOS_BY_ROL,
-      DBStore.UNIDADES,
-      DBStore.TIPO_RECURSOS,
       DBStore.COMBUSTIBLES,
       DBStore.TANQUEOS_COMBUSTIBLES,
       DBStore.RECURSOS_ACTIVOS_FIJOS,
@@ -245,16 +226,7 @@ export async function syncAllData() {
 
     // Sincronizar cada tipo de dato
     await syncData<Rol>(DBStore.ROLES, LIST_ROLES, "roles");
-    await syncData<TipoMaquinaria>(
-      DBStore.TIPO_MAQUINARIAS,
-      LIST_TIPO_MAQUINARIAS,
-      "tipos de maquinaria"
-    );
-    await syncData<TipoCombustible>(
-      DBStore.TIPO_COMBUSTIBLES,
-      LIST_TIPO_COMBUSTIBLES,
-      "tipos de combustible"
-    );
+
     await syncData<Obra>(DBStore.OBRAS, LIST_OBRAS, "obras");
     await syncData<Cargo>(DBStore.CARGOS, LIST_CARGOS, "cargos");
     await syncData<Maquinaria>(
@@ -262,25 +234,9 @@ export async function syncAllData() {
       LIST_MAQUINARIAS,
       "maquinarias"
     );
-    await syncData<TipoReporte>(
-      DBStore.REPORTE_TIPOS,
-      LIST_REPORTE_TIPOS,
-      "tipos de reporte"
-    );
-    await syncData<SistemaMaquinaria>(
-      DBStore.SISTEMA_MAQUINARIAS,
-      LIST_SISTEMA_MAQUINARIAS,
-      "sistemas de maquinaria"
-    );
-    await syncData<Recurso>(DBStore.RECURSOS, LIST_RECURSOS, "recursos");
+
     await syncData<Usuario>(DBStore.USUARIOS, LIST_USUARIOS, "usuarios");
     await syncData<Empleado>(DBStore.EMPLEADOS, LIST_EMPLEADOS, "empleados");
-    await syncData<Unidad>(DBStore.UNIDADES, LIST_UNIDADES, "unidades");
-    await syncData<TipoRecurso>(
-      DBStore.TIPO_RECURSOS,
-      LIST_TIPO_RECURSOS,
-      "tipos de recurso"
-    );
 
     await syncData<Combustible>(
       DBStore.COMBUSTIBLES,
@@ -299,26 +255,26 @@ export async function syncAllData() {
     );
 
     // Cargar accesos por rol
-    console.log("Sincronizando accesos por rol...");
-    const roles = await getItems<Rol>(DBStore.ROLES);
-    for (const rol of roles) {
-      try {
-        const accesos = await rolService.getAccesosByRol(rol.id);
-        if (accesos && accesos.length > 0) {
-          await saveAccesosByRol(rol.id, accesos);
-          console.log(
-            `Accesos sincronizados para el rol ${rol.id}:`,
-            accesos.length
-          );
-        }
-      } catch (error) {
-        console.error(
-          `Error al sincronizar accesos para el rol ${rol.id}:`,
-          error
-        );
-        // Continuar con el siguiente rol aunque haya error
-      }
-    }
+    // console.log("Sincronizando accesos por rol...");
+    // const roles = await getItems<Rol>(DBStore.ROLES);
+    // for (const rol of roles) {
+    //   try {
+    //     const accesos = await rolService.getAccesosByRol(rol.id);
+    //     if (accesos && accesos.length > 0) {
+    //       await saveAccesosByRol(rol.id, accesos);
+    //       console.log(
+    //         `Accesos sincronizados para el rol ${rol.id}:`,
+    //         accesos.length
+    //       );
+    //     }
+    //   } catch (error) {
+    //     console.error(
+    //       `Error al sincronizar accesos para el rol ${rol.id}:`,
+    //       error
+    //     );
+    //     // Continuar con el siguiente rol aunque haya error
+    //   }
+    // }
 
     console.log("Sincronización completa finalizada exitosamente");
   } catch (error) {
@@ -394,30 +350,6 @@ function useTiposData<T>(
 }
 
 /**
- * Hook para obtener y cachear los tipos de maquinaria
- * @returns Datos de tipos de maquinaria y estado de carga
- */
-export function useTipoMaquinaria() {
-  return useTiposData<TipoMaquinaria>(
-    DBStore.TIPO_MAQUINARIAS,
-    "tipoMaquinarias",
-    LIST_TIPO_MAQUINARIAS
-  );
-}
-
-/**
- * Hook para obtener y cachear los tipos de combustible
- * @returns Datos de tipos de combustible y estado de carga
- */
-export function useTipoCombustible() {
-  return useTiposData<TipoCombustible>(
-    DBStore.TIPO_COMBUSTIBLES,
-    "tipoCombustibles",
-    LIST_TIPO_COMBUSTIBLES
-  );
-}
-
-/**
  * Hook para obtener y cachear las obras
  * @returns Datos de obras y estado de carga
  */
@@ -431,38 +363,6 @@ export function useObra() {
  */
 export function useCargo() {
   return useTiposData<Cargo>(DBStore.CARGOS, "cargos", LIST_CARGOS);
-}
-
-/**
- * Hook para obtener y cachear los tipos de reporte
- * @returns Datos de tipos de reporte y estado de carga
- */
-export function useReporteTipos() {
-  return useTiposData<TipoReporte>(
-    DBStore.REPORTE_TIPOS,
-    "reporteTipos",
-    LIST_REPORTE_TIPOS
-  );
-}
-
-/**
- * Hook para obtener y cachear los sistemas de maquinaria
- * @returns Datos de sistemas de maquinaria y estado de carga
- */
-export function useSistemaMaquinarias() {
-  return useTiposData<SistemaMaquinaria>(
-    DBStore.SISTEMA_MAQUINARIAS,
-    "sistemaMaquinarias",
-    LIST_SISTEMA_MAQUINARIAS
-  );
-}
-
-/**
- * Hook para obtener y cachear los recursos
- * @returns Datos de recursos y estado de carga
- */
-export function useRecurso() {
-  return useTiposData<Recurso>(DBStore.RECURSOS, "recursos", LIST_RECURSOS);
 }
 
 /**
@@ -494,78 +394,33 @@ export function useMaquinarias() {
 }
 
 /**
- * Hook para obtener y cachear las unidades
- * @returns Datos de unidades y estado de carga
- */
-export function useUnidades() {
-  return useTiposData<Unidad>(DBStore.UNIDADES, "unidades", LIST_UNIDADES);
-}
-
-/**
- * Hook para obtener y cachear los tipos de recurso
- * @returns Datos de tipos de recurso y estado de carga
- */
-export function useTipoRecursos() {
-  return useTiposData<TipoRecurso>(
-    DBStore.TIPO_RECURSOS,
-    "tipoRecursos",
-    LIST_TIPO_RECURSOS
-  );
-}
-
-/**
  * Hook para cargar todos los datos iniciales necesarios al iniciar sesión
  * @returns Estado de carga de los datos iniciales
  */
 export function useInitialData() {
   const { isAuthenticated } = useAuth();
 
-  const { isLoading: isLoadingTipoMaquinaria, data: tipoMaquinarias } =
-    useTipoMaquinaria();
-  const { isLoading: isLoadingTipoCombustible, data: tipoCombustibles } =
-    useTipoCombustible();
   const { isLoading: isLoadingObras, data: obras } = useObra();
   const { isLoading: isLoadingCargos, data: cargos } = useCargo();
-  const { isLoading: isLoadingReporteTipos, data: reporteTipos } =
-    useReporteTipos();
-  const { isLoading: isLoadingSistemaMaquinarias, data: sistemaMaquinarias } =
-    useSistemaMaquinarias();
-  const { isLoading: isLoadingRecursos, data: recursos } = useRecurso();
+
   const { isLoading: isLoadingUsuarios, data: usuarios } = useUsuarios();
   const { isLoading: isLoadingEmpleados, data: empleados } = useEmpleados();
-  const { isLoading: isLoadingUnidades, data: unidades } = useUnidades();
-  const { isLoading: isLoadingTipoRecursos, data: tipoRecursos } =
-    useTipoRecursos();
 
   // Verificar si todos los datos están cargados
   const isLoading =
     isAuthenticated &&
-    (isLoadingTipoMaquinaria ||
-      isLoadingTipoCombustible ||
-      isLoadingObras ||
+    (isLoadingObras ||
       isLoadingCargos ||
-      isLoadingReporteTipos ||
-      isLoadingSistemaMaquinarias ||
-      isLoadingRecursos ||
       isLoadingUsuarios ||
-      isLoadingEmpleados ||
-      isLoadingUnidades ||
-      isLoadingTipoRecursos);
+      isLoadingEmpleados);
 
   // Verificar si todos los datos están disponibles
   const isDataLoaded =
     isAuthenticated &&
-    tipoMaquinarias?.length > 0 &&
-    tipoCombustibles?.length > 0 &&
     obras?.length > 0 &&
     cargos?.length > 0 &&
-    reporteTipos?.length > 0 &&
-    sistemaMaquinarias?.length > 0 &&
-    recursos?.length > 0 &&
     usuarios?.length > 0 &&
-    empleados?.length > 0 &&
-    unidades?.length > 0 &&
-    tipoRecursos?.length > 0;
+    empleados?.length > 0;
 
   return {
     isLoading,

@@ -1,4 +1,3 @@
-import { ReporteMaquinariaCompletoInput } from "@/types/reporte-maquinaria.types";
 import { getCookie } from "@/lib/client-cookies";
 import { useRouter } from "next/navigation";
 import { IngresoCombustibleInput } from "../ingreso/ingreso.type";

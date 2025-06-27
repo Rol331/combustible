@@ -11,10 +11,7 @@ import {
 import Link from "next/link";
 import Button from "@/components/ui/button";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
-// import { useSincronizarReporte } from "./useSincronizarInforme";
 import { useRouter } from "next/navigation";
-import { ReporteMaquinariaCompletoInput } from "@/types/reporte-maquinaria.types";
-import { ArchivoBase64, ArchivoStream } from "../informe/informe-offline.types";
 import { useAuth } from "@/context/AuthContext";
 import { DBStore, getItems, saveItems } from "@/lib/db/indexedDB";
 import { Usuario } from "@/types/tipos.types";

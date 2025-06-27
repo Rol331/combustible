@@ -782,8 +782,6 @@ export default function ReporteSalidaPage() {
         return;
       }
 
-      console.log(reporteSalida.data);
-
       setSalidaCombustible({
         ...reporteSalida.data,
       });

@@ -4,39 +4,15 @@ import {
   DocumentPlusIcon,
   ArrowRightStartOnRectangleIcon,
   ClipboardDocumentCheckIcon,
-  DocumentTextIcon,
-  HomeIcon,
-  WifiIcon,
   UserCircleIcon,
-  ChartBarIcon,
   ClipboardDocumentListIcon,
-  DocumentMagnifyingGlassIcon,
-  DocumentChartBarIcon,
-  ArrowDownIcon,
-  TruckIcon,
-  ArchiveBoxArrowDownIcon,
   FireIcon,
-  BeakerIcon,
-  FunnelIcon,
-  BoltIcon,
-  CogIcon,
-  WrenchScrewdriverIcon,
-  ArrowDownTrayIcon,
-  ArrowUpTrayIcon,
-  RocketLaunchIcon,
   PowerIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  getReportes,
-  getReportesPredictivos,
-  getInformes,
-  getReportesIngreso,
-  getReportesSalida,
-} from "@/lib/db/indexedDB";
+import { getReportesIngreso, getReportesSalida } from "@/lib/db/indexedDB";
 import { useRouter } from "next/navigation";
-import { ArrowUpIcon } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 interface User {

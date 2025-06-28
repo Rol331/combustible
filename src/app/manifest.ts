@@ -1,67 +1,67 @@
-import { MetadataRoute } from 'next'
+import { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Velimaq',
-    short_name: 'Velimaq',
-    description: 'Aplicación de Velimaq',
-    start_url: '/',
-    display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#000000',
+    name: "InaCombustible",
+    short_name: "InaCombustible",
+    description: "Aplicación de InaCombustible",
+    start_url: "/",
+    display: "standalone",
+    background_color: "#ffffff",
+    theme_color: "#000000",
     icons: [
       {
-        src: '/icons/pwa-icon.png',
-        sizes: '192x192',
-        type: 'image/png',
+        src: "/icons/pwa-icon.png",
+        sizes: "192x192",
+        type: "image/png",
       },
       {
-        src: '/icons/pwa-icon144.png',
-        sizes: '144x144',
-        type: 'image/png',
+        src: "/icons/pwa-icon144.png",
+        sizes: "144x144",
+        type: "image/png",
       },
       {
-        src: '/icons/pwa-icon512.png',
-        sizes: '512x512',
-        type: 'image/png',
-      }
+        src: "/icons/pwa-icon512.png",
+        sizes: "512x512",
+        type: "image/png",
+      },
     ],
     screenshots: [
       {
-        src: '/icons/pwa-icon.png',
-        sizes: '192x192',
-        type: 'image/png',
+        src: "/icons/pwa-icon.png",
+        sizes: "192x192",
+        type: "image/png",
       },
     ],
-    lang: 'es',
-    scope: '/',
-    orientation: 'portrait',
-    categories: ['business', 'productivity'],
+    lang: "es",
+    scope: "/",
+    orientation: "portrait",
+    categories: ["business", "productivity"],
     shortcuts: [
       {
-        name: 'Panel',
-        url: '/panel',
-        description: 'Ir al panel',
-        icons: [{ src: '/icons/pwa-icon.png', sizes: '192x192' }]
+        name: "Panel",
+        url: "/panel",
+        description: "Ir al panel",
+        icons: [{ src: "/icons/pwa-icon.png", sizes: "192x192" }],
       },
       {
-        name: 'Reportes',
-        url: '/reporte',
-        description: 'Crear reporte',
-        icons: [{ src: '/icons/pwa-icon.png', sizes: '192x192' }]
+        name: "Reportes",
+        url: "/reporte",
+        description: "Crear reporte",
+        icons: [{ src: "/icons/pwa-icon.png", sizes: "192x192" }],
       },
       {
-        name: 'Lista de reportes',
-        url: '/listareporte',
-        description: 'Ver reportes',
-        icons: [{ src: '/icons/pwa-icon.png', sizes: '192x192' }]
-      }
+        name: "Lista de reportes",
+        url: "/listareporte",
+        description: "Ver reportes",
+        icons: [{ src: "/icons/pwa-icon.png", sizes: "192x192" }],
+      },
     ],
     related_applications: [],
     prefer_related_applications: false,
-    display_override: ['window-controls-overlay'],
+    display_override: ["window-controls-overlay"],
     launch_handler: {
-      client_mode: ['auto', 'focus-existing']
-    }
-  }
+      client_mode: ["auto", "focus-existing"],
+    },
+  };
 }

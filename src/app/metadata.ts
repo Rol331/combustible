@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Velimaq",
-  description: "Aplicación web para la gestión de maquinarias de construcción",
+  title: "InaCombustible",
+  description: "Aplicación web para la gestión de InaCombustible",
   icons: {
     icon: "/icons/icon.png",
     shortcut: "/icons/icon.png",
@@ -14,10 +14,10 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Velimaq",
+    title: "InaCombustible",
   },
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'rgb(255, 255, 255)' },
-    { media: '(prefers-color-scheme: dark)', color: 'rgb(26, 28, 30)' }
-  ]
-}; 
+    { media: "(prefers-color-scheme: light)", color: "rgb(255, 255, 255)" },
+    { media: "(prefers-color-scheme: dark)", color: "rgb(26, 28, 30)" },
+  ],
+};

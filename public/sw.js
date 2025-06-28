@@ -1,36 +1,42 @@
-const CACHE_NAME = 'velimaq-cache-v17';
-const API_CACHE_NAME = 'velimaq-api-cache-v17';
-const DATA_CACHE_NAME = 'velimaq-data-cache-v17';
+const CACHE_NAME = "inacombustible-cache-v17";
+const API_CACHE_NAME = "inacombustible-api-cache-v17";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v17";
 
 // URLs a cachear - usando las rutas reales que se ven en el navegador
 const urlsToCache = [
-  '/',
-  '/manifest.webmanifest',
-  '/icons/pwa-icon.png',
-  '/icons/pwa-icon144.png',
-  '/icons/pwa-icon512.png',
-  '/icons/icon.png',
-  '/panel',
-  '/reporte',
-  '/listareporte',
-  '/rpredictivo',
-  '/informe'
+  "/",
+  "/manifest.webmanifest",
+  "/icons/pwa-icon.png",
+  "/icons/pwa-icon144.png",
+  "/icons/pwa-icon512.png",
+  "/icons/icon.png",
+  "/panel",
+  "/reporte",
+  "/listareporte",
+  "/rpredictivo",
+  "/informe",
 ];
 
 // Lista de rutas que sabemos que son offline
-const offlineRoutes = ['/panel', '/reporte', '/listareporte', '/rpredictivo', '/informe'];
+const offlineRoutes = [
+  "/panel",
+  "/reporte",
+  "/listareporte",
+  "/rpredictivo",
+  "/informe",
+];
 
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
   console.log("Iniciando instalación del Service Worker");
-  
+
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       console.log("Cache abierto, intentando cachear recursos");
       return Promise.all(
-        urlsToCache.map(url => {
+        urlsToCache.map((url) => {
           console.log(`Intentando cachear: ${url}`);
-          return cache.add(url).catch(error => {
+          return cache.add(url).catch((error) => {
             console.warn(`Error al cachear ${url}:`, error);
             return Promise.resolve();
           });
@@ -38,7 +44,7 @@ self.addEventListener("install", (event) => {
       );
     })
   );
-  
+
   // Evitar esperar a que se active el nuevo Service Worker
   self.skipWaiting();
 });
@@ -49,7 +55,7 @@ self.addEventListener("fetch", (event) => {
   const path = url.pathname;
 
   // Ignorar solicitudes de extensiones y otros esquemas no soportados
-  if (!url.protocol.startsWith('http')) {
+  if (!url.protocol.startsWith("http")) {
     return;
   }
 
@@ -60,45 +66,50 @@ self.addEventListener("fetch", (event) => {
         if (response) {
           return response;
         }
-        return fetch(event.request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          }
-          return networkResponse;
-        }).catch(() => {
-          return caches.match(event.request).then((cachedResponse) => {
-            if (cachedResponse) {
-              return cachedResponse;
+        return fetch(event.request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              const responseToCache = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => {
+                cache.put(event.request, responseToCache);
+              });
             }
-            return caches.match('/');
+            return networkResponse;
+          })
+          .catch(() => {
+            return caches.match(event.request).then((cachedResponse) => {
+              if (cachedResponse) {
+                return cachedResponse;
+              }
+              return caches.match("/");
+            });
           });
-        });
       })
     );
     return;
   }
 
   // Para solicitudes de API
-  if (url.pathname.startsWith('/api/')) {
+  if (url.pathname.startsWith("/api/")) {
     event.respondWith(
       fetch(event.request).catch(() => {
-        if (url.pathname.startsWith('/api/offline/')) {
+        if (url.pathname.startsWith("/api/offline/")) {
           return caches.match(event.request).then((response) => {
             if (response) {
               return response;
             }
-            return new Response(JSON.stringify({ error: 'No hay datos en caché' }), {
-              status: 404,
-              headers: { 'Content-Type': 'application/json' }
-            });
+            return new Response(
+              JSON.stringify({ error: "No hay datos en caché" }),
+              {
+                status: 404,
+                headers: { "Content-Type": "application/json" },
+              }
+            );
           });
         }
-        return new Response(JSON.stringify({ error: 'Offline mode' }), {
+        return new Response(JSON.stringify({ error: "Offline mode" }), {
           status: 503,
-          headers: { 'Content-Type': 'application/json' }
+          headers: { "Content-Type": "application/json" },
         });
       })
     );
@@ -109,7 +120,11 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.status === 200 && event.request.method === 'GET') {
+        if (
+          response &&
+          response.status === 200 &&
+          event.request.method === "GET"
+        ) {
           const responseToCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseToCache);
@@ -118,18 +133,24 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(() => {
-        if (event.request.method === 'GET') {
+        if (event.request.method === "GET") {
           return caches.match(event.request).then((response) => {
             if (response) {
               return response;
             }
-            if (event.request.mode === 'navigate') {
-              return caches.match('/');
+            if (event.request.mode === "navigate") {
+              return caches.match("/");
             }
-            return new Response('', { status: 503, statusText: 'Service Unavailable' });
+            return new Response("", {
+              status: 503,
+              statusText: "Service Unavailable",
+            });
           });
         }
-        return new Response('', { status: 503, statusText: 'Service Unavailable' });
+        return new Response("", {
+          status: 503,
+          statusText: "Service Unavailable",
+        });
       })
   );
 });
@@ -137,15 +158,17 @@ self.addEventListener("fetch", (event) => {
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
   console.log("Service Worker activado");
-  
+
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME && 
-              cacheName !== API_CACHE_NAME && 
-              cacheName !== DATA_CACHE_NAME) {
-            console.log('Eliminando caché antigua:', cacheName);
+          if (
+            cacheName !== CACHE_NAME &&
+            cacheName !== API_CACHE_NAME &&
+            cacheName !== DATA_CACHE_NAME
+          ) {
+            console.log("Eliminando caché antigua:", cacheName);
             return caches.delete(cacheName);
           }
         })
@@ -157,16 +180,18 @@ self.addEventListener("activate", (event) => {
 });
 
 // Manejar mensajes del cliente
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'CLEAR_CACHE') {
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "CLEAR_CACHE") {
     event.waitUntil(
       caches.keys().then((cacheNames) => {
         return Promise.all(
           cacheNames.map((cacheName) => {
-            if (cacheName !== CACHE_NAME && 
-                cacheName !== API_CACHE_NAME && 
-                cacheName !== DATA_CACHE_NAME) {
-              console.log('Limpiando caché:', cacheName);
+            if (
+              cacheName !== CACHE_NAME &&
+              cacheName !== API_CACHE_NAME &&
+              cacheName !== DATA_CACHE_NAME
+            ) {
+              console.log("Limpiando caché:", cacheName);
               return caches.delete(cacheName);
             }
           })

@@ -4,11 +4,11 @@ export const metadata: Metadata = {
   title: "InaCombustible",
   description: "Aplicación web para la gestión de InaCombustible",
   icons: {
-    icon: "/icons/icon.png",
-    shortcut: "/icons/icon.png",
+    icon: "/icons/icon.svg",
+    shortcut: "/icons/icon.svg",
     apple: [
-      { url: "/icons/icon.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/icon.svg", sizes: "192x192", type: "image/svg+xml" },
+      { url: "/icons/icon.svg", sizes: "512x512", type: "image/svg+xml" },
     ],
   },
   appleWebApp: {

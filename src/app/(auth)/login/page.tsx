@@ -100,13 +100,13 @@ export default function LoginPage() {
         <div className="text-center">
           <div className="mx-auto flex items-center justify-center mb-8">
             <Image
-              src="/assets/images/brand-logos/logo_velimaq.png"
-              width={100}
-              height={100}
-              className="w-64 filter brightness-0 invert"
+              src="/assets/images/brand-logos/logo_velimaq.svg"
+              width={600}
+              height={600}
+              className="w-[700px]"
               priority
               alt="Velimaq Logo"
-              sizes="(max-width: 768px) 100vw, 320px"
+              sizes="(max-width: 768px) 100vw, 700px"
               quality={100}
             />
           </div>

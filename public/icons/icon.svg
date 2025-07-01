@@ -1,0 +1,26 @@
+<svg width="102" height="77" viewBox="0 0 102 77" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Fondo del tanque -->
+  <rect x="20" y="25" width="62" height="32" rx="4" fill="#2C3E50" stroke="#34495E" stroke-width="2"/>
+  
+  <!-- Tapa del tanque -->
+  <rect x="15" y="20" width="72" height="8" rx="4" fill="#34495E" stroke="#2C3E50" stroke-width="1"/>
+  
+  <!-- Indicador de nivel -->
+  <rect x="25" y="30" width="52" height="22" rx="2" fill="#E74C3C"/>
+  
+  <!-- Línea de nivel -->
+  <rect x="25" y="35" width="52" height="3" fill="#F39C12"/>
+  
+  <!-- Manguera -->
+  <path d="M 85 35 Q 95 35 95 45 L 95 50" stroke="#7F8C8D" stroke-width="3" fill="none" stroke-linecap="round"/>
+  
+  <!-- Boquilla -->
+  <circle cx="95" cy="50" r="3" fill="#95A5A6"/>
+  
+  <!-- Gotas de combustible -->
+  <circle cx="90" cy="55" r="2" fill="#E74C3C" opacity="0.8"/>
+  <circle cx="92" cy="58" r="1.5" fill="#E74C3C" opacity="0.6"/>
+  
+  <!-- Texto "FUEL" -->
+  <text x="51" y="70" text-anchor="middle" font-family="Arial, sans-serif" font-size="8" font-weight="bold" fill="#ECF0F1">FUEL</text>
+</svg> 

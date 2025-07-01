@@ -290,10 +290,10 @@ export default function Home() {
           <div className="flex-1">
             <div className="flex items-center gap-3 mb-4">
               <span className="bg-zinc-800 w-12 h-12 flex items-center justify-center rounded-full text-red-500 text-3xl font-bold">
-                C
+                IC
               </span>
               <h1 className="text-3xl md:text-4xl font-bold tracking-tight">
-                Inacons App
+                InaCombustible App
               </h1>
             </div>
             <p className="text-zinc-400 text-lg max-w-xl">

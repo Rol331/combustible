@@ -1,0 +1,40 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Fondo circular -->
+  <circle cx="256" cy="256" r="240" fill="#2C3E50" stroke="#34495E" stroke-width="8"/>
+  
+  <!-- Fondo del tanque -->
+  <rect x="120" y="180" width="272" height="140" rx="12" fill="#34495E" stroke="#2C3E50" stroke-width="6"/>
+  
+  <!-- Tapa del tanque -->
+  <rect x="100" y="160" width="312" height="30" rx="15" fill="#2C3E50" stroke="#34495E" stroke-width="4"/>
+  
+  <!-- Indicador de nivel -->
+  <rect x="140" y="200" width="232" height="100" rx="6" fill="#E74C3C"/>
+  
+  <!-- Línea de nivel -->
+  <rect x="140" y="230" width="232" height="12" fill="#F39C12"/>
+  
+  <!-- Manguera -->
+  <path d="M 360 230 Q 400 230 400 280 L 400 300" stroke="#7F8C8D" stroke-width="12" fill="none" stroke-linecap="round"/>
+  
+  <!-- Boquilla -->
+  <circle cx="400" cy="300" r="12" fill="#95A5A6"/>
+  
+  <!-- Gotas de combustible -->
+  <circle cx="380" cy="320" r="8" fill="#E74C3C" opacity="0.8"/>
+  <circle cx="390" cy="330" r="6" fill="#E74C3C" opacity="0.6"/>
+  <circle cx="385" cy="340" r="5" fill="#E74C3C" opacity="0.4"/>
+  <circle cx="395" cy="345" r="4" fill="#E74C3C" opacity="0.3"/>
+  
+  <!-- Texto "FUEL" -->
+  <text x="256" y="380" text-anchor="middle" font-family="Arial, sans-serif" font-size="48" font-weight="bold" fill="#ECF0F1">FUEL</text>
+  
+  <!-- Detalles adicionales -->
+  <circle cx="256" cy="256" r="200" fill="none" stroke="#ECF0F1" stroke-width="2" opacity="0.3"/>
+  <circle cx="256" cy="256" r="180" fill="none" stroke="#ECF0F1" stroke-width="1" opacity="0.2"/>
+  
+  <!-- Elementos decorativos -->
+  <rect x="160" y="220" width="192" height="4" fill="#ECF0F1" opacity="0.4"/>
+  <rect x="160" y="240" width="192" height="4" fill="#ECF0F1" opacity="0.4"/>
+  <rect x="160" y="260" width="192" height="4" fill="#ECF0F1" opacity="0.4"/>
+</svg> 

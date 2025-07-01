@@ -37,7 +37,7 @@ export default function RootLayout({
     <html lang="es" className={inter.className}>
       <head>
         <link rel="manifest" href="/manifest.webmanifest" />
-        <link rel="icon" href="/icons/pwa-icon.png" type="image/png" />
+        <link rel="icon" href="/icons/pwa-icon.svg" type="image/svg+xml" />
       </head>
       <body>
         <Providers>{children}</Providers>

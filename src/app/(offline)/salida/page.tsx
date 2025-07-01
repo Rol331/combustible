@@ -75,10 +75,17 @@ function SalidaForm() {
       obra_id: "",
       nombre_equipo_nuevo: "",
       imagen_sustento: "",
+      foto_equipo: "",
     });
 
   const [fotoSustento, setFotoSustento] = useState<File | null>(null);
   const [fotoSustentoOriginal, setFotoSustentoOriginal] = useState<{
+    filename: string;
+    data: string;
+    mimetype: string;
+  } | null>(null);
+  const [fotoEquipo, setFotoEquipo] = useState<File | null>(null);
+  const [fotoEquipoOriginal, setFotoEquipoOriginal] = useState<{
     filename: string;
     data: string;
     mimetype: string;
@@ -137,6 +144,9 @@ function SalidaForm() {
   const [showEquipoSearch, setShowEquipoSearch] = useState(false);
   const [equipoSearchTerm, setEquipoSearchTerm] = useState("");
   const [filteredEquipos, setFilteredEquipos] = useState<any[]>([]);
+
+  const [enviarIncidentes, setEnviarIncidentes] = useState(false);
+  const [enviarHorometro, setEnviarHorometro] = useState(false);
 
   // Manejar la hidratación del lado del cliente
   useEffect(() => {
@@ -477,16 +487,34 @@ function SalidaForm() {
       parseFloat(salidaCombustible.cantidad_galones.toString()) <= 0
     )
       err.galones = "Ingrese la cantidad de galones";
+
+    // Validar horómetro solo si enviarHorometro es true
     if (
-      !salidaCombustible.horometro ||
-      parseFloat(salidaCombustible.horometro.toString()) <= 0
+      enviarHorometro &&
+      (!salidaCombustible.horometro ||
+        parseFloat(salidaCombustible.horometro.toString()) <= 0)
     )
-      err.horometro = "Ingrese el horómetro";
+      err.horometro = "Ingrese el horómetro/km";
+
+    // Validar foto del equipo solo si enviarHorometro es false
+    if (
+      !enviarHorometro &&
+      !fotoEquipo &&
+      !fotoEquipoOriginal &&
+      !(
+        typeof salidaCombustible.foto_equipo === "object" &&
+        salidaCombustible.foto_equipo !== null
+      )
+    )
+      err.fotoEquipo = "Adjunte la foto del equipo";
+
     if (!salidaCombustible.imagen_sustento)
       err.fotoSustento = "Adjunte la foto sustento";
-    if (!salidaCombustible.notas.trim())
+    // Validar notas solo si enviarIncidentes es true
+    if (enviarIncidentes && !salidaCombustible?.notas?.trim())
       err.notas = "Ingrese las notas de la salida de combustible";
-    if (salidaCombustible.imagenes.length === 0)
+    // Validar imágenes de incidentes solo si enviarIncidentes es true
+    if (enviarIncidentes && salidaCombustible.imagenes.length === 0)
       err.imagenesIncidentes = "Adjunte imágenes de incidentes";
     setErrores(err);
     return Object.keys(err).length === 0;
@@ -547,8 +575,9 @@ function SalidaForm() {
 
     // Horómetro
     if (
-      !salidaCombustible.horometro ||
-      parseFloat(salidaCombustible.horometro.toString()) <= 0
+      enviarHorometro &&
+      (!salidaCombustible.horometro ||
+        parseFloat(salidaCombustible.horometro.toString()) <= 0)
     ) {
       err.horometro = "Ingrese el horómetro";
     }
@@ -566,13 +595,26 @@ function SalidaForm() {
     }
 
     // Notas
-    if (!salidaCombustible.notas.trim()) {
+    if (enviarIncidentes && !salidaCombustible.notas?.trim()) {
       err.notas = "Ingrese las notas de la salida de combustible";
     }
 
     // Imágenes de incidentes
-    if (salidaCombustible.imagenes.length === 0) {
+    if (enviarIncidentes && salidaCombustible.imagenes.length === 0) {
       err.imagenesIncidentes = "Adjunte imágenes de incidentes";
+    }
+
+    // Foto del equipo
+    if (
+      !enviarHorometro &&
+      !fotoEquipo &&
+      !fotoEquipoOriginal &&
+      !(
+        typeof salidaCombustible.foto_equipo === "object" &&
+        salidaCombustible.foto_equipo !== null
+      )
+    ) {
+      err.fotoEquipo = "Adjunte la foto del equipo";
     }
 
     setErrores(err);
@@ -789,6 +831,9 @@ function SalidaForm() {
         return;
       }
 
+      setEnviarIncidentes(reporteSalida.data?.notas?.trim() ? true : false);
+      setEnviarHorometro(reporteSalida.data?.horometro ? true : false);
+
       setSalidaCombustible({
         ...reporteSalida.data,
       });
@@ -860,6 +905,35 @@ function SalidaForm() {
             mimetype: "image/jpeg",
           });
         }
+      }
+
+      // Procesar foto del equipo original si existe
+      if (reporteSalida.data.foto_equipo) {
+        // Verificar si es el formato nuevo (objeto) o antiguo (string)
+        if (
+          typeof reporteSalida.data.foto_equipo === "object" &&
+          reporteSalida.data.foto_equipo !== null
+        ) {
+          // Formato nuevo: ya tiene filename y data
+          setSalidaCombustible((prev) => ({
+            ...prev,
+            foto_equipo: reporteSalida.data.foto_equipo,
+          }));
+        } else {
+          // Formato antiguo: solo string base64, generar nombre genérico
+          setFotoEquipoOriginal({
+            filename: `foto_equipo_${Date.now()}.jpg`,
+            data: reporteSalida.data.foto_equipo,
+            mimetype: "image/jpeg",
+          });
+        }
+      }
+
+      // Configurar el estado de enviarHorometro basado en los datos existentes
+      if (reporteSalida.data.horometro && reporteSalida.data.horometro > 0) {
+        setEnviarHorometro(true);
+      } else {
+        setEnviarHorometro(false);
       }
     } catch (error) {
       console.error("Error al cargar el informe para edición:", error);
@@ -1426,9 +1500,9 @@ function SalidaForm() {
           )}
         </div>
 
-        {/* Cantidad de Galones y Horometro */}
+        {/* Cantidad de Galones*/}
         <div className="flex flex-col sm:flex-row gap-2">
-          {/* Cantidad de Galones */}
+          {/* Input Cantidad de Galones */}
           <div className="flex-1">
             <label className="block text-sm font-medium text-zinc-200">
               Cantidad de Galones *
@@ -1453,31 +1527,214 @@ function SalidaForm() {
               <p className="text-xs text-red-400 mt-1">{errores.galones}</p>
             )}
           </div>
-          {/* Horometro */}
-          <div className="flex-1">
-            <label className="block text-sm font-medium text-zinc-200">
-              Horometro *
-            </label>
+        </div>
+
+        {/* Horometro */}
+        <div>
+          {/* Checkbox de Horometro  */}
+          <div className="flex items-center gap-1">
             <input
-              type="number"
-              className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
-                hasSubmitted && errores.horometro
-                  ? "!border-red-500 focus:!ring-red-500"
-                  : "border-zinc-700 focus:ring-blue-500"
-              }`}
-              value={salidaCombustible.horometro.toString()}
-              onChange={(e) =>
-                setSalidaCombustible({
-                  ...salidaCombustible,
-                  horometro: parseFloat(e.target.value),
-                })
-              }
-              min={0}
+              type="checkbox"
+              checked={enviarHorometro}
+              onChange={() => {
+                const newValue = !enviarHorometro;
+                setEnviarHorometro(newValue);
+
+                if (newValue) {
+                  // Si se marca horómetro, limpiar foto del equipo
+                  setSalidaCombustible((prev) => ({
+                    ...prev,
+                    foto_equipo: "",
+                  }));
+                  setFotoEquipo(null);
+                  setFotoEquipoOriginal(null);
+                  // Limpiar errores de foto del equipo
+                  setErrores((prev: any) => ({
+                    ...prev,
+                    fotoEquipo: undefined,
+                  }));
+                } else {
+                  // Si se desmarca horómetro, limpiar horómetro
+                  setSalidaCombustible((prev) => ({
+                    ...prev,
+                    horometro: 0,
+                  }));
+                  // Limpiar errores de horómetro
+                  setErrores((prev: any) => ({
+                    ...prev,
+                    horometro: undefined,
+                  }));
+                }
+              }}
+              id="enviarHorometro"
+              className="accent-blue-500 w-4 h-4"
             />
-            {hasSubmitted && errores.horometro && (
-              <p className="text-xs text-red-400 mt-1">{errores.horometro}</p>
-            )}
+            <label
+              htmlFor="enviarHorometro"
+              className="text-sm text-zinc-300 cursor-pointer"
+            >
+              Incluir Horometro/Km
+            </label>
           </div>
+
+          {enviarHorometro ? (
+            <>
+              {/* Input Horometro */}
+              <div className="flex-1">
+                <label className="block text-sm font-medium text-zinc-200 pt-2">
+                  Horometro/km {enviarHorometro ? "(*)" : ""}
+                </label>
+                <input
+                  type="number"
+                  className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
+                    hasSubmitted && enviarHorometro && errores.horometro
+                      ? "!border-red-500 focus:!ring-red-500"
+                      : "border-zinc-700 focus:ring-blue-500"
+                  }`}
+                  value={salidaCombustible?.horometro?.toString() || ""}
+                  onChange={(e) =>
+                    setSalidaCombustible({
+                      ...salidaCombustible,
+                      horometro: parseFloat(e.target.value),
+                    })
+                  }
+                  min={0}
+                />
+                {hasSubmitted && enviarHorometro && errores.horometro && (
+                  <p className="text-xs text-red-400 mt-1">
+                    {errores.horometro}
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <label className="block text-sm font-medium text-zinc-200 pt-2">
+                Foto del Equipo {!enviarHorometro ? "(*)" : ""}
+              </label>
+              {/* Foto del Equipo Adjunto */}
+              <div className="mt-2">
+                <div
+                  className={`relative bg-gray-800 border-2 border-dashed rounded-lg p-4 transition-all duration-300 hover:border-blue-500 hover:bg-gray-750 focus-within:border-blue-500 focus-within:bg-gray-750 ${
+                    hasSubmitted && !enviarHorometro && errores.fotoEquipo
+                      ? "!border-red-500 hover:!border-red-400"
+                      : "border-zinc-600"
+                  }`}
+                >
+                  <input
+                    type="file"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        const file = e.target.files[0];
+                        if (validateFile(file)) {
+                          setFotoEquipo(file);
+                          // Convertir archivo a base64 y guardar en estado
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const base64Data = reader.result as string;
+                            if (base64Data) {
+                              setSalidaCombustible({
+                                ...salidaCombustible,
+                                foto_equipo: {
+                                  filename: file.name,
+                                  data: base64Data,
+                                },
+                              });
+                              // Validar en tiempo real
+                              setErrores((prev: any) => ({
+                                ...prev,
+                                fotoEquipo: undefined,
+                              }));
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      } else {
+                        // Si no hay archivo seleccionado, limpiar el estado
+                        setFotoEquipo(null);
+                        setSalidaCombustible({
+                          ...salidaCombustible,
+                          foto_equipo: "",
+                        });
+                        // Validar en tiempo real
+                        setErrores((prev: any) => ({
+                          ...prev,
+                          fotoEquipo: "Adjunte la foto del equipo",
+                        }));
+                      }
+                    }}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    accept="image/*"
+                  />
+                  <div className="flex items-center justify-center gap-2 text-zinc-400">
+                    <PaperClipIcon className="w-5 h-5" />
+                    <span className="text-sm font-medium">
+                      {fotoEquipo
+                        ? fotoEquipo.name
+                        : fotoEquipoOriginal
+                        ? fotoEquipoOriginal.filename
+                        : typeof salidaCombustible.foto_equipo === "object" &&
+                          salidaCombustible.foto_equipo !== null
+                        ? (
+                            salidaCombustible.foto_equipo as {
+                              filename: string;
+                              data: string;
+                            }
+                          ).filename
+                        : "Haz clic para seleccionar archivo"}
+                    </span>
+                  </div>
+                  {(fotoEquipo ||
+                    fotoEquipoOriginal ||
+                    (typeof salidaCombustible.foto_equipo === "object" &&
+                      salidaCombustible.foto_equipo !== null)) && (
+                    <div className="mt-2 p-2 bg-gray-900 rounded border border-zinc-700 flex items-center justify-between">
+                      <span className="text-xs text-zinc-300 flex items-center gap-1">
+                        <DocumentIcon className="w-3 h-3" />
+                        {fotoEquipo
+                          ? fotoEquipo.name
+                          : fotoEquipoOriginal
+                          ? fotoEquipoOriginal.filename
+                          : typeof salidaCombustible.foto_equipo === "object" &&
+                            salidaCombustible.foto_equipo !== null
+                          ? (
+                              salidaCombustible.foto_equipo as {
+                                filename: string;
+                                data: string;
+                              }
+                            ).filename
+                          : "Archivo de foto del equipo"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFotoEquipo(null);
+                          setFotoEquipoOriginal(null);
+                          setSalidaCombustible({
+                            ...salidaCombustible,
+                            foto_equipo: "",
+                          });
+                          // Validar en tiempo real
+                          setErrores((prev: any) => ({
+                            ...prev,
+                            fotoEquipo: "Adjunte la foto del equipo",
+                          }));
+                        }}
+                        className="text-red-400 hover:text-red-300 transition-colors"
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {hasSubmitted && !enviarHorometro && errores.fotoEquipo && (
+                  <p className="text-xs text-red-400 mt-1">
+                    {errores.fotoEquipo}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Foto Sustento Adjunto */}
@@ -1607,169 +1864,225 @@ function SalidaForm() {
           </div>
         </div>
 
-        {/* Notas e Incidentes */}
+        {/* Incidentes */}
         <div>
-          <label className="block text-sm font-medium text-zinc-200">
-            Notas e Incidentes*
-          </label>
-          <textarea
-            className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
-              hasSubmitted && errores.notas
-                ? "!border-red-500 focus:!ring-red-500"
-                : "border-zinc-700 focus:ring-blue-500"
-            }`}
-            value={salidaCombustible.notas}
-            onChange={(e) =>
-              setSalidaCombustible({
-                ...salidaCombustible,
-                notas: e.target.value,
-              })
-            }
-            maxLength={500}
-            placeholder="Ingrese las notas de la salida de combustible"
-          />
-          <div className="text-xs text-zinc-500 text-right">
-            {salidaCombustible.notas.length}/500
-          </div>
-          {hasSubmitted && errores.notas && (
-            <p className="text-xs text-red-400 mt-1">{errores.notas}</p>
-          )}
-        </div>
+          {/* Checkbox de notas  */}
+          <div className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={enviarIncidentes}
+              onChange={() => {
+                const newValue = !enviarIncidentes;
+                setEnviarIncidentes(newValue);
 
-        {/* Imágenes de Incidentes Adjuntas */}
-        <div className="space-y-2">
-          <h3 className="text-xs font-semibold text-white">
-            Imágenes de Incidentes Adjuntas *
-          </h3>
-          <div
-            className={`bg-gray-900 border rounded-lg p-3 ${
-              hasSubmitted && errores.imagenesIncidentes
-                ? "!border-red-500"
-                : "border-gray-800"
-            }`}
-          >
-            <div className="flex justify-end">
-              <input
-                type="file"
-                className="hidden"
-                id="imagenes-upload"
-                onChange={handleFileChange}
-                accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
-                multiple
-              />
-              <Button
-                variant="info"
-                light
-                className="p-2 rounded-lg transition-colors duration-200 cursor-pointer gap-1.5 bg-gray-800 text-zinc-300 hover:bg-zinc-700"
-                type="button"
-                onClick={() =>
-                  document.getElementById("imagenes-upload")?.click()
+                // Si se desmarca el checkbox, limpiar los campos de incidentes
+                if (!newValue) {
+                  setSalidaCombustible((prev) => ({
+                    ...prev,
+                    notas: "",
+                  }));
+                  setImagenesIncidentes([]);
+                  setArchivosOriginales([]);
+                  setSalidaCombustible((prev) => ({
+                    ...prev,
+                    imagenes: [],
+                  }));
+                  // Limpiar errores relacionados
+                  setErrores((prev: any) => ({
+                    ...prev,
+                    notas: undefined,
+                    imagenesIncidentes: undefined,
+                  }));
                 }
-              >
-                <PaperClipIcon className="w-4 h-4" />
-                Seleccionar archivo
-              </Button>
-            </div>
-
-            {(imagenesIncidentes.length > 0 ||
-              archivosOriginales.length > 0) && (
-              <div className="mt-3 space-y-2">
-                <h4 className="text-xs font-medium text-zinc-400">
-                  Archivos a subir
-                </h4>
-                <div className="grid grid-cols-1 gap-2">
-                  {/* Archivos originales */}
-                  {archivosOriginales.map((file, index) => (
-                    <div
-                      key={`original-${file.id || index}`}
-                      className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
-                    >
-                      <div className="flex items-center gap-2">
-                        {file.tipo === "imagen" ? (
-                          <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
-                            {file.originalFile?.data ? (
-                              <div className="relative w-20 h-20">
-                                <Image
-                                  src={file.originalFile.data}
-                                  alt={file.filename}
-                                  fill
-                                  className="object-cover rounded"
-                                  onError={(e) => {
-                                    const target = e.target as HTMLImageElement;
-                                    target.src = "/placeholder-image.png";
-                                  }}
-                                />
-                              </div>
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-zinc-500">
-                                <DocumentIcon className="w-5 h-5" />
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <DocumentIcon className="w-5 h-5 text-zinc-400" />
-                        )}
-                        <span className="text-xs text-zinc-300 truncate max-w-[150px]">
-                          {file.filename}
-                        </span>
-                      </div>
-                      <Button
-                        variant="danger"
-                        light
-                        className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                        onClick={() => removeFile(index, true, file.id)}
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  ))}
-
-                  {/* Nuevos archivos */}
-                  {imagenesIncidentes.map((file, index) => (
-                    <div
-                      key={`new-${index}-${file.name}`}
-                      className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
-                    >
-                      <div className="flex items-center gap-2">
-                        {file.type.startsWith("image/") ? (
-                          <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
-                            <Image
-                              src={(file as any).base64Data}
-                              alt={file.name}
-                              width={32}
-                              height={32}
-                              className="object-cover"
-                              onError={(e) => {
-                                const target = e.target as HTMLImageElement;
-                                target.src = "/placeholder-image.png";
-                              }}
-                            />
-                          </div>
-                        ) : (
-                          <DocumentIcon className="w-5 h-5 text-zinc-400" />
-                        )}
-                        <span className="text-xs text-zinc-300 truncate max-w-[150px]">
-                          {file.name}
-                        </span>
-                      </div>
-                      <Button
-                        variant="danger"
-                        light
-                        className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                        onClick={() => removeFile(index)}
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+              }}
+              id="enviarIncidentes"
+              className="accent-blue-500 w-4 h-4"
+            />
+            <label
+              htmlFor="enviarIncidentes"
+              className="text-sm text-zinc-300 cursor-pointer"
+            >
+              Reportar Incidente
+            </label>
           </div>
-          {hasSubmitted && errores.imagenesIncidentes && (
-            <p className="text-xs text-red-400 mt-1">
-              {errores.imagenesIncidentes}
-            </p>
+
+          {enviarIncidentes && (
+            <>
+              {/* Notas e Incidentes */}
+              <div>
+                <label className="block text-sm font-medium text-zinc-200 pt-2">
+                  Notas e Incidentes {enviarIncidentes ? "(*)" : ""}
+                </label>
+
+                {/* TextArea Incidentes */}
+                <textarea
+                  className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
+                    hasSubmitted && enviarIncidentes && errores.notas
+                      ? "!border-red-500 focus:!ring-red-500"
+                      : "border-zinc-700 focus:ring-blue-500"
+                  }`}
+                  value={salidaCombustible.notas}
+                  onChange={(e) =>
+                    setSalidaCombustible({
+                      ...salidaCombustible,
+                      notas: e.target.value,
+                    })
+                  }
+                  maxLength={500}
+                  placeholder="Ingrese las notas de la salida de combustible"
+                />
+                <div className="text-xs text-zinc-500 text-right">
+                  {salidaCombustible?.notas?.length || 0}/500
+                </div>
+                {hasSubmitted && enviarIncidentes && errores.notas && (
+                  <p className="text-xs text-red-400 mt-1">{errores.notas}</p>
+                )}
+              </div>
+
+              {/* Imágenes de Incidentes Adjuntas */}
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold text-white">
+                  Imágenes de Incidentes Adjuntas{" "}
+                  {enviarIncidentes ? "(*)" : ""}
+                </h3>
+                <div
+                  className={`bg-gray-900 border rounded-lg p-3 ${
+                    hasSubmitted &&
+                    enviarIncidentes &&
+                    errores.imagenesIncidentes
+                      ? "!border-red-500"
+                      : "border-gray-800"
+                  }`}
+                >
+                  <div className="flex justify-end">
+                    <input
+                      type="file"
+                      className="hidden"
+                      id="imagenes-upload"
+                      onChange={handleFileChange}
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                      multiple
+                    />
+                    <Button
+                      variant="info"
+                      light
+                      className="p-2 rounded-lg transition-colors duration-200 cursor-pointer gap-1.5 bg-gray-800 text-zinc-300 hover:bg-zinc-700"
+                      type="button"
+                      onClick={() =>
+                        document.getElementById("imagenes-upload")?.click()
+                      }
+                    >
+                      <PaperClipIcon className="w-4 h-4" />
+                      Seleccionar archivo
+                    </Button>
+                  </div>
+
+                  {(imagenesIncidentes.length > 0 ||
+                    archivosOriginales.length > 0) && (
+                    <div className="mt-3 space-y-2">
+                      <h4 className="text-xs font-medium text-zinc-400">
+                        Archivos a subir
+                      </h4>
+                      <div className="grid grid-cols-1 gap-2">
+                        {/* Archivos originales */}
+                        {archivosOriginales.map((file, index) => (
+                          <div
+                            key={`original-${file.id || index}`}
+                            className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                          >
+                            <div className="flex items-center gap-2">
+                              {file.tipo === "imagen" ? (
+                                <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                                  {file.originalFile?.data ? (
+                                    <div className="relative w-20 h-20">
+                                      <Image
+                                        src={file.originalFile.data}
+                                        alt={file.filename}
+                                        fill
+                                        className="object-cover rounded"
+                                        onError={(e) => {
+                                          const target =
+                                            e.target as HTMLImageElement;
+                                          target.src = "/placeholder-image.png";
+                                        }}
+                                      />
+                                    </div>
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                                      <DocumentIcon className="w-5 h-5" />
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <DocumentIcon className="w-5 h-5 text-zinc-400" />
+                              )}
+                              <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                                {file.filename}
+                              </span>
+                            </div>
+                            <Button
+                              variant="danger"
+                              light
+                              className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
+                              onClick={() => removeFile(index, true, file.id)}
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        ))}
+
+                        {/* Nuevos archivos */}
+                        {imagenesIncidentes.map((file, index) => (
+                          <div
+                            key={`new-${index}-${file.name}`}
+                            className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                          >
+                            <div className="flex items-center gap-2">
+                              {file.type.startsWith("image/") ? (
+                                <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                                  <Image
+                                    src={(file as any).base64Data}
+                                    alt={file.name}
+                                    width={32}
+                                    height={32}
+                                    className="object-cover"
+                                    onError={(e) => {
+                                      const target =
+                                        e.target as HTMLImageElement;
+                                      target.src = "/placeholder-image.png";
+                                    }}
+                                  />
+                                </div>
+                              ) : (
+                                <DocumentIcon className="w-5 h-5 text-zinc-400" />
+                              )}
+                              <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                                {file.name}
+                              </span>
+                            </div>
+                            <Button
+                              variant="danger"
+                              light
+                              className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
+                              onClick={() => removeFile(index)}
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {hasSubmitted &&
+                  enviarIncidentes &&
+                  errores.imagenesIncidentes && (
+                    <p className="text-xs text-red-400 mt-1">
+                      {errores.imagenesIncidentes}
+                    </p>
+                  )}
+              </div>
+            </>
           )}
         </div>
 

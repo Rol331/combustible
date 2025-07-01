@@ -115,23 +115,23 @@ export default function ListaSalidaPage() {
         throw new Error("La cantidad de galones es requerida");
       }
 
-      if (!reporteSalida.horometro) {
-        throw new Error("El horómetro es requerido");
-      }
+      // if (!reporteSalida.horometro) {
+      //   throw new Error("El horómetro es requerido");
+      // }
 
       if (!reporteSalida.imagen_sustento) {
         throw new Error("El sustento es requerido");
       }
 
-      if (!reporteSalida.notas) {
-        throw new Error("La nota es requerida");
-      }
+      // if (!reporteSalida.notas) {
+      //   throw new Error("La nota es requerida");
+      // }
 
-      if (!reporteSalida.imagenes || reporteSalida.imagenes.length === 0) {
-        throw new Error(
-          "Debe incluir al menos una imagen de incidente adjunta"
-        );
-      }
+      // if (!reporteSalida.imagenes || reporteSalida.imagenes.length === 0) {
+      //   throw new Error(
+      //     "Debe incluir al menos una imagen de incidente adjunta"
+      //   );
+      // }
     } catch (error: any) {
       throw new Error(error.message);
     }
@@ -236,7 +236,7 @@ export default function ListaSalidaPage() {
         notas: reporteSalida.data.notas,
         imagenes: imagenes,
         fecha_creacion: new Date(reporteSalida.fecha).toISOString(),
-        horometro: reporteSalida.data.horometro,
+        horometro: reporteSalida.data?.horometro || null,
         responsable_id: reporteSalida.data.responsable_id,
         personal_id: reporteSalida.data.personal_id,
         tanqueo_id: reporteSalida.data.tanqueo_id,
@@ -254,6 +254,7 @@ export default function ListaSalidaPage() {
           ? { nombre_equipo_nuevo: reporteSalida.data.nombre_equipo_nuevo }
           : {}),
         imagen_sustento: reporteSalida.data.imagen_sustento,
+        foto_equipo: reporteSalida.data.foto_equipo || null,
       };
 
       const resultado = await createReporteSalidaCombustible(

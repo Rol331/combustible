@@ -86,13 +86,13 @@ export default function ListaIngresoPage() {
         throw new Error("La cantidad de galones es requerida");
       }
 
-      if (!reporteIngreso.data.guia_remision) {
-        throw new Error("La guía de remisión es requerida");
-      }
+      // if (!reporteIngreso.data.guia_remision) {
+      //   throw new Error("La guía de remisión es requerida");
+      // }
 
-      if (!reporteIngreso.data.notas) {
-        throw new Error("La nota es requerida");
-      }
+      // if (!reporteIngreso.data.notas) {
+      //   throw new Error("La nota es requerida");
+      // }
 
       if (!reporteIngreso.data.reportante_id) {
         throw new Error("El reportante es requerido");
@@ -102,9 +102,9 @@ export default function ListaIngresoPage() {
         throw new Error("El tanque es requerido");
       }
 
-      if (!reporteIngreso.data.tipo_guia_remision) {
-        throw new Error("El tipo de guía de remisión es requerido");
-      }
+      // if (!reporteIngreso.data.tipo_guia_remision) {
+      //   throw new Error("El tipo de guía de remisión es requerido");
+      // }
 
       if (!reporteIngreso.data.user_id) {
         throw new Error("El usuario es requerido");
@@ -114,12 +114,12 @@ export default function ListaIngresoPage() {
         throw new Error("La fecha es requerida");
       }
 
-      if (
-        !reporteIngreso.data.documentos ||
-        reporteIngreso.data.documentos.length === 0
-      ) {
-        throw new Error("Debe incluir al menos un documento adjunto");
-      }
+      // if (
+      //   !reporteIngreso.data.documentos ||
+      //   reporteIngreso.data.documentos.length === 0
+      // ) {
+      //   throw new Error("Debe incluir al menos un documento adjunto");
+      // }
 
       if (
         !reporteIngreso.data.imagenes ||
@@ -236,9 +236,9 @@ export default function ListaIngresoPage() {
         documentos: documentos as any,
         imagenes: imagenes as any,
         fecha_creacion: new Date(reporteIngreso.fecha).toISOString(),
-        notas: reporteIngreso.notas,
-        tipo_guia_remision: reporteIngreso.data.tipo_guia_remision,
-        guia_remision: reporteIngreso.data.guia_remision,
+        notas: reporteIngreso.data?.notas || null,
+        tipo_guia_remision: reporteIngreso.data?.tipo_guia_remision || null,
+        guia_remision: reporteIngreso.data?.guia_remision || null,
       };
 
       const resultado = await createReporteIngresoCombustible(

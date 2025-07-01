@@ -44,6 +44,7 @@ function IngresoForm() {
   const router = useRouter();
   const { user } = useAuth();
   const [yo, setYo] = useState(true);
+
   const [isClient, setIsClient] = useState(false);
 
   // Manejar la hidratación del lado del cliente
@@ -132,6 +133,10 @@ function IngresoForm() {
   const [showUsuarioSearch, setShowUsuarioSearch] = useState(false);
   const [usuarioSearchTerm, setUsuarioSearchTerm] = useState("");
   const [filteredUsuarios, setFilteredUsuarios] = useState<Usuario[]>([]);
+
+  const [enviarGuiaRemision, setEnviarGuiaRemision] = useState(false);
+  const [enviarDocumentos, setEnviarDocumentos] = useState(false);
+  const [enviarNotas, setEnviarNotas] = useState(false);
 
   // Handlers para campos dinámicos de OC
   const handleOCChange = (idx: number, value: string) => {
@@ -375,13 +380,13 @@ function IngresoForm() {
           documentos: [...prev.documentos, ...documentosProcessed],
         }));
 
-        // Validar en tiempo real
+        // Validar en tiempo real solo si enviarDocumentos es true
         setTimeout(() => {
           const totalDocumentos =
             documentosAdjuntos.length +
             processedFiles.length +
             documentosOriginales.length;
-          if (totalDocumentos > 0) {
+          if (!enviarDocumentos || totalDocumentos > 0) {
             setErrores((prev: any) => ({
               ...prev,
               documentosAdjuntos: undefined,
@@ -501,10 +506,10 @@ function IngresoForm() {
         documentos: [...documentosOriginalesProcessed, ...documentosProcessed],
       }));
 
-      // Validar en tiempo real
+      // Validar en tiempo real solo si enviarDocumentos es true
       setTimeout(() => {
         const totalDocumentos = newFiles.length + documentosOriginales.length;
-        if (totalDocumentos > 0) {
+        if (!enviarDocumentos || totalDocumentos > 0) {
           setErrores((prev: any) => ({
             ...prev,
             documentosAdjuntos: undefined,
@@ -561,11 +566,11 @@ function IngresoForm() {
       ],
     }));
 
-    // Validar en tiempo real
+    // Validar en tiempo real solo si enviarDocumentos es true
     setTimeout(() => {
       const totalDocumentos =
         documentosAdjuntos.length + nuevosDocumentosOriginales.length;
-      if (totalDocumentos > 0) {
+      if (!enviarDocumentos || totalDocumentos > 0) {
         setErrores((prev: any) => ({
           ...prev,
           documentosAdjuntos: undefined,
@@ -655,9 +660,12 @@ function IngresoForm() {
       parseFloat(ingresoCombustible.cantidad_galones.toString()) <= 0
     )
       err.galones = "Ingrese una cantidad válida de galones";
-    if (!ingresoCombustible.tipo_guia_remision)
+    // Validar tipo de guía de remisión solo si enviarGuiaRemision es true
+    if (enviarGuiaRemision && !ingresoCombustible.tipo_guia_remision)
       err.tipo_guia_remision = "Seleccione una opción";
+    // Validar archivo de guía de remisión solo si enviarGuiaRemision es true
     if (
+      enviarGuiaRemision &&
       !guiaArchivo &&
       !guiaArchivoOriginal &&
       !(
@@ -666,11 +674,16 @@ function IngresoForm() {
       )
     )
       err.guiaArchivo = "Adjunte la guía de remisión";
-    if (documentosAdjuntos.length + documentosOriginales.length === 0)
+    // Validar documentos solo si enviarDocumentos es true
+    if (
+      enviarDocumentos &&
+      documentosAdjuntos.length + documentosOriginales.length === 0
+    )
       err.documentosAdjuntos = "Adjunte al menos un documento";
     if (imagenesAdjuntas.length + imagenesOriginales.length === 0)
       err.imagenesAdjuntas = "Adjunte al menos una imagen";
-    if (!ingresoCombustible.notas) err.notas = "Ingrese notas";
+    // Validar notas solo si enviarNotas es true
+    if (enviarNotas && !ingresoCombustible.notas) err.notas = "Ingrese notas";
     setErrores(err);
     return Object.keys(err).length === 0;
   };
@@ -678,6 +691,12 @@ function IngresoForm() {
   const validarGuiaRemision = () => {
     if (!hasInteractedWithGuiaRemision) {
       return; // No validar si no se ha interactuado
+    }
+
+    // Solo validar si enviarGuiaRemision es true
+    if (!enviarGuiaRemision) {
+      setErrores((prev: any) => ({ ...prev, tipo_guia_remision: undefined }));
+      return;
     }
 
     if (
@@ -810,7 +829,11 @@ function IngresoForm() {
     if (hasInteractedWithGuiaRemision) {
       validarGuiaRemision();
     }
-  }, [ingresoCombustible.tipo_guia_remision, hasInteractedWithGuiaRemision]);
+  }, [
+    ingresoCombustible.tipo_guia_remision,
+    hasInteractedWithGuiaRemision,
+    enviarGuiaRemision,
+  ]);
 
   const tanqueosByCombustible = tanqueosCombustibles.filter((t) =>
     ingresoCombustible.combustible_id
@@ -852,6 +875,12 @@ function IngresoForm() {
         router.push("/listainforme");
         return;
       }
+
+      setEnviarGuiaRemision(reporteIngreso.data.guia_remision ? true : false);
+      setEnviarDocumentos(
+        reporteIngreso.data?.documentos?.length > 0 ? true : false
+      );
+      setEnviarNotas(reporteIngreso?.notas?.trim() ? true : false);
 
       setIngresoCombustible({
         ...reporteIngreso.data,
@@ -1335,394 +1364,545 @@ function IngresoForm() {
 
           {/* Guía de remisión */}
           <div>
-            <label className="block text-sm font-medium text-zinc-200">
-              Guía de remisión *
-            </label>
-            {/* inputs radios para seleccionar el tipo de guia de remision */}
-            <div className="grid grid-cols-2 gap-3 mt-2">
-              <label className="relative cursor-pointer group">
-                <input
-                  type="radio"
-                  name="guiaRemision"
-                  value="PROPIO"
-                  checked={ingresoCombustible.tipo_guia_remision === "PROPIO"}
-                  onChange={(e) => {
-                    // setGuiaRemision(e.target.value);
-                    setIngresoCombustible({
-                      ...ingresoCombustible,
-                      tipo_guia_remision: e.target.value,
-                    });
-                    setHasInteractedWithGuiaRemision(true);
-                    // Validar en tiempo real
-                    setErrores((prev: any) => ({
-                      ...prev,
-                      tipo_guia_remision: undefined,
-                    }));
-                  }}
-                  className="sr-only"
-                />
-                <div
-                  className={`flex items-center justify-center p-3 rounded-lg border-2 transition-all duration-200 group-hover:scale-105 ${
-                    ingresoCombustible.tipo_guia_remision === "PROPIO"
-                      ? "border-green-500 bg-green-500/10 text-green-400 shadow-lg shadow-green-500/20"
-                      : "border-zinc-700 bg-gray-800 text-zinc-400 hover:border-zinc-600 hover:bg-gray-750"
-                  }`}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full border-2 mr-2 flex items-center justify-center transition-all duration-200 ${
-                      ingresoCombustible.tipo_guia_remision === "PROPIO"
-                        ? "border-green-500 bg-green-500"
-                        : "border-zinc-600 bg-transparent"
-                    }`}
-                  >
-                    {ingresoCombustible.tipo_guia_remision === "PROPIO" && (
-                      <div className="w-2 h-2 bg-white rounded-full"></div>
-                    )}
-                  </div>
-                  <span className="text-sm font-medium">Propio</span>
-                </div>
-              </label>
+            {/* Checkbox para incluir Guía de Remisión */}
+            <div className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={enviarGuiaRemision}
+                onChange={() => {
+                  const newValue = !enviarGuiaRemision;
+                  setEnviarGuiaRemision(newValue);
 
-              <label className="relative cursor-pointer group">
-                <input
-                  type="radio"
-                  name="guiaRemision"
-                  value="PROVEEDOR"
-                  checked={
-                    ingresoCombustible.tipo_guia_remision === "PROVEEDOR"
-                  }
-                  onChange={(e) => {
-                    // setGuiaRemision("proveedor");
-                    setIngresoCombustible({
-                      ...ingresoCombustible,
-                      tipo_guia_remision: e.target.value,
-                    });
-                    setHasInteractedWithGuiaRemision(true);
-                    // Validar en tiempo real
+                  // Si se desmarca el checkbox, limpiar los campos de guía de remisión
+                  if (!newValue) {
+                    setIngresoCombustible((prev) => ({
+                      ...prev,
+                      tipo_guia_remision: "",
+                      guia_remision: "",
+                    }));
+                    setGuiaArchivo(null);
+                    setGuiaArchivoOriginal(null);
+                    setHasInteractedWithGuiaRemision(false);
+                    // Limpiar errores relacionados
                     setErrores((prev: any) => ({
                       ...prev,
                       tipo_guia_remision: undefined,
+                      guiaArchivo: undefined,
                     }));
-                  }}
-                  className="sr-only"
-                />
-                <div
-                  className={`flex items-center justify-center p-3 rounded-lg border-2 transition-all duration-200 group-hover:scale-105 ${
-                    ingresoCombustible.tipo_guia_remision === "PROVEEDOR"
-                      ? "border-green-500 bg-green-500/10 text-green-400 shadow-lg shadow-green-500/20"
-                      : "border-zinc-700 bg-gray-800 text-zinc-400 hover:border-zinc-600 hover:bg-gray-750"
-                  }`}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full border-2 mr-2 flex items-center justify-center transition-all duration-200 ${
-                      ingresoCombustible.tipo_guia_remision === "PROVEEDOR"
-                        ? "border-green-500 bg-green-500"
-                        : "border-zinc-600 bg-transparent"
-                    }`}
-                  >
-                    {ingresoCombustible.tipo_guia_remision === "PROVEEDOR" && (
-                      <div className="w-2 h-2 bg-white rounded-full"></div>
-                    )}
-                  </div>
-                  <span className="text-sm font-medium">Proveedor</span>
-                </div>
+                  }
+                }}
+                id="enviarGuiaRemision"
+                className="accent-blue-500 w-4 h-4"
+              />
+              <label
+                htmlFor="enviarGuiaRemision"
+                className="text-sm text-zinc-300 cursor-pointer"
+              >
+                Incluir Guía de Remisión
               </label>
             </div>
-            {errores.tipo_guia_remision && (
-              <p className="text-xs text-red-400 mt-1">
-                {errores.tipo_guia_remision}
-              </p>
-            )}
 
-            {/* input para subir archivo de guia de remision */}
-            <div className="mt-2">
-              <label className="block text-xs font-medium text-zinc-400 mb-1">
-                Archivo de Guía de Remisión *
-              </label>
-              <div
-                className={`relative bg-gray-800 border-2 border-dashed rounded-lg p-4 transition-all duration-300 hover:border-blue-500 hover:bg-gray-750 focus-within:border-blue-500 focus-within:bg-gray-750 ${
-                  errores.guiaArchivo
-                    ? "!border-red-500 hover:!border-red-400"
-                    : "!border-zinc-600"
-                }`}
-              >
-                <input
-                  type="file"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      const file = e.target.files[0];
-                      if (validateFile(file)) {
-                        setGuiaArchivo(file);
-                        // Convertir archivo a base64 y guardar en estado
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          const base64Data = reader.result as string;
-                          if (base64Data) {
-                            setIngresoCombustible({
-                              ...ingresoCombustible,
-                              guia_remision: {
-                                filename: file.name,
-                                data: base64Data,
-                              },
-                            });
-                            // Validar en tiempo real
-                            setErrores((prev: any) => ({
-                              ...prev,
-                              guiaArchivo: undefined,
-                            }));
-                          }
-                        };
-                        reader.readAsDataURL(file);
-                      }
-                    } else {
-                      // Si no hay archivo seleccionado, limpiar el estado
-                      setGuiaArchivo(null);
-                      setIngresoCombustible({
-                        ...ingresoCombustible,
-                        guia_remision: "",
-                      });
-                      // Validar en tiempo real
-                      setErrores((prev: any) => ({
-                        ...prev,
-                        guiaArchivo: "Adjunte la guía de remisión",
-                      }));
-                    }
-                  }}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                />
-                <div className="flex items-center justify-center gap-2 text-zinc-400">
-                  <PaperClipIcon className="w-5 h-5" />
-                  <span className="text-sm font-medium">
-                    {guiaArchivo
-                      ? guiaArchivo.name
-                      : guiaArchivoOriginal
-                      ? guiaArchivoOriginal.filename
-                      : typeof ingresoCombustible.guia_remision === "object" &&
-                        ingresoCombustible.guia_remision !== null
-                      ? ingresoCombustible.guia_remision.filename
-                      : "Haz clic para seleccionar archivo"}
-                  </span>
+            {enviarGuiaRemision && (
+              <>
+                {/* Titulo de guia de remision */}
+                <div className="flex items-center justify-between mb-2 py-2">
+                  <label className="block text-sm font-medium text-zinc-200">
+                    Guía de remisión (*)
+                  </label>
                 </div>
-                {(guiaArchivo ||
-                  guiaArchivoOriginal ||
-                  (typeof ingresoCombustible.guia_remision === "object" &&
-                    ingresoCombustible.guia_remision !== null)) && (
-                  <div className="mt-2 p-2 bg-gray-900 rounded border border-zinc-700 flex items-center justify-between">
-                    <span className="text-xs text-zinc-300 flex items-center gap-1">
-                      <DocumentIcon className="w-3 h-3" />
-                      {guiaArchivo
-                        ? guiaArchivo.name
-                        : guiaArchivoOriginal
-                        ? guiaArchivoOriginal.filename
-                        : typeof ingresoCombustible.guia_remision ===
-                            "object" &&
-                          ingresoCombustible.guia_remision !== null
-                        ? ingresoCombustible.guia_remision.filename
-                        : "Archivo de guía"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGuiaArchivo(null);
-                        setGuiaArchivoOriginal(null);
+                {/* inputs radios para seleccionar el tipo de guia de remision */}
+                <div className="grid grid-cols-2 gap-3 mt-2">
+                  <label className="relative cursor-pointer group">
+                    <input
+                      type="radio"
+                      name="guiaRemision"
+                      value="PROPIO"
+                      checked={
+                        ingresoCombustible.tipo_guia_remision === "PROPIO"
+                      }
+                      onChange={(e) => {
+                        // setGuiaRemision(e.target.value);
                         setIngresoCombustible({
                           ...ingresoCombustible,
-                          guia_remision: "",
+                          tipo_guia_remision: e.target.value,
                         });
-                        // Validar en tiempo real
-                        setErrores((prev: any) => ({
-                          ...prev,
-                          guiaArchivo: "Adjunte la guía de remisión",
-                        }));
+                        setHasInteractedWithGuiaRemision(true);
+                        // Validar en tiempo real solo si enviarGuiaRemision es true
+                        if (enviarGuiaRemision) {
+                          setErrores((prev: any) => ({
+                            ...prev,
+                            tipo_guia_remision: undefined,
+                          }));
+                        }
                       }}
-                      className="text-red-400 hover:text-red-300 transition-colors"
+                      className="sr-only"
+                    />
+                    <div
+                      className={`flex items-center justify-center p-3 rounded-lg border-2 transition-all duration-200 group-hover:scale-105 ${
+                        ingresoCombustible.tipo_guia_remision === "PROPIO"
+                          ? "border-green-500 bg-green-500/10 text-green-400 shadow-lg shadow-green-500/20"
+                          : "border-zinc-700 bg-gray-800 text-zinc-400 hover:border-zinc-600 hover:bg-gray-750"
+                      }`}
                     >
-                      <TrashIcon className="w-4 h-4" />
-                    </button>
-                  </div>
+                      <div
+                        className={`w-4 h-4 rounded-full border-2 mr-2 flex items-center justify-center transition-all duration-200 ${
+                          ingresoCombustible.tipo_guia_remision === "PROPIO"
+                            ? "border-green-500 bg-green-500"
+                            : "border-zinc-600 bg-transparent"
+                        }`}
+                      >
+                        {ingresoCombustible.tipo_guia_remision === "PROPIO" && (
+                          <div className="w-2 h-2 bg-white rounded-full"></div>
+                        )}
+                      </div>
+                      <span className="text-sm font-medium">Propio</span>
+                    </div>
+                  </label>
+
+                  <label className="relative cursor-pointer group">
+                    <input
+                      type="radio"
+                      name="guiaRemision"
+                      value="PROVEEDOR"
+                      checked={
+                        ingresoCombustible.tipo_guia_remision === "PROVEEDOR"
+                      }
+                      onChange={(e) => {
+                        // setGuiaRemision("proveedor");
+                        setIngresoCombustible({
+                          ...ingresoCombustible,
+                          tipo_guia_remision: e.target.value,
+                        });
+                        setHasInteractedWithGuiaRemision(true);
+                        // Validar en tiempo real solo si enviarGuiaRemision es true
+                        if (enviarGuiaRemision) {
+                          setErrores((prev: any) => ({
+                            ...prev,
+                            tipo_guia_remision: undefined,
+                          }));
+                        }
+                      }}
+                      className="sr-only"
+                    />
+                    <div
+                      className={`flex items-center justify-center p-3 rounded-lg border-2 transition-all duration-200 group-hover:scale-105 ${
+                        ingresoCombustible.tipo_guia_remision === "PROVEEDOR"
+                          ? "border-green-500 bg-green-500/10 text-green-400 shadow-lg shadow-green-500/20"
+                          : "border-zinc-700 bg-gray-800 text-zinc-400 hover:border-zinc-600 hover:bg-gray-750"
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full border-2 mr-2 flex items-center justify-center transition-all duration-200 ${
+                          ingresoCombustible.tipo_guia_remision === "PROVEEDOR"
+                            ? "border-green-500 bg-green-500"
+                            : "border-zinc-600 bg-transparent"
+                        }`}
+                      >
+                        {ingresoCombustible.tipo_guia_remision ===
+                          "PROVEEDOR" && (
+                          <div className="w-2 h-2 bg-white rounded-full"></div>
+                        )}
+                      </div>
+                      <span className="text-sm font-medium">Proveedor</span>
+                    </div>
+                  </label>
+                </div>
+                {enviarGuiaRemision && errores.tipo_guia_remision && (
+                  <p className="text-xs text-red-400 mt-1">
+                    {errores.tipo_guia_remision}
+                  </p>
                 )}
-              </div>
-              {errores.guiaArchivo && (
-                <p className="text-xs text-red-400 mt-1">
-                  {errores.guiaArchivo}
-                </p>
-              )}
-            </div>
+
+                {/* input para subir archivo de guia de remision */}
+                <div className="mt-2">
+                  <label className="block text-xs font-medium text-zinc-400 mb-1">
+                    Archivo de Guía de Remisión{" "}
+                    {enviarGuiaRemision ? "(*)" : ""}
+                  </label>
+                  <div
+                    className={`relative bg-gray-800 border-2 border-dashed rounded-lg p-4 transition-all duration-300 hover:border-blue-500 hover:bg-gray-750 focus-within:border-blue-500 focus-within:bg-gray-750 ${
+                      enviarGuiaRemision && errores.guiaArchivo
+                        ? "!border-red-500 hover:!border-red-400"
+                        : "!border-zinc-600"
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          const file = e.target.files[0];
+                          if (validateFile(file)) {
+                            setGuiaArchivo(file);
+                            // Convertir archivo a base64 y guardar en estado
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              const base64Data = reader.result as string;
+                              if (base64Data) {
+                                setIngresoCombustible({
+                                  ...ingresoCombustible,
+                                  guia_remision: {
+                                    filename: file.name,
+                                    data: base64Data,
+                                  },
+                                });
+                                // Validar en tiempo real solo si enviarGuiaRemision es true
+                                if (enviarGuiaRemision) {
+                                  setErrores((prev: any) => ({
+                                    ...prev,
+                                    guiaArchivo: undefined,
+                                  }));
+                                }
+                              }
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        } else {
+                          // Si no hay archivo seleccionado, limpiar el estado
+                          setGuiaArchivo(null);
+                          setIngresoCombustible({
+                            ...ingresoCombustible,
+                            guia_remision: "",
+                          });
+                          // Validar en tiempo real solo si enviarGuiaRemision es true
+                          if (enviarGuiaRemision) {
+                            setErrores((prev: any) => ({
+                              ...prev,
+                              guiaArchivo: "Adjunte la guía de remisión",
+                            }));
+                          }
+                        }
+                      }}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                    <div className="flex items-center justify-center gap-2 text-zinc-400">
+                      <PaperClipIcon className="w-5 h-5" />
+                      <span className="text-sm font-medium">
+                        {guiaArchivo
+                          ? guiaArchivo.name
+                          : guiaArchivoOriginal
+                          ? guiaArchivoOriginal.filename
+                          : typeof ingresoCombustible.guia_remision ===
+                              "object" &&
+                            ingresoCombustible.guia_remision !== null
+                          ? ingresoCombustible.guia_remision.filename
+                          : "Haz clic para seleccionar archivo"}
+                      </span>
+                    </div>
+                    {(guiaArchivo ||
+                      guiaArchivoOriginal ||
+                      (typeof ingresoCombustible.guia_remision === "object" &&
+                        ingresoCombustible.guia_remision !== null)) && (
+                      <div className="mt-2 p-2 bg-gray-900 rounded border border-zinc-700 flex items-center justify-between">
+                        <span className="text-xs text-zinc-300 flex items-center gap-1">
+                          <DocumentIcon className="w-3 h-3" />
+                          {guiaArchivo
+                            ? guiaArchivo.name
+                            : guiaArchivoOriginal
+                            ? guiaArchivoOriginal.filename
+                            : typeof ingresoCombustible.guia_remision ===
+                                "object" &&
+                              ingresoCombustible.guia_remision !== null
+                            ? ingresoCombustible.guia_remision.filename
+                            : "Archivo de guía"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGuiaArchivo(null);
+                            setGuiaArchivoOriginal(null);
+                            setIngresoCombustible({
+                              ...ingresoCombustible,
+                              guia_remision: "",
+                            });
+                            // Validar en tiempo real solo si enviarGuiaRemision es true
+                            if (enviarGuiaRemision) {
+                              setErrores((prev: any) => ({
+                                ...prev,
+                                guiaArchivo: "Adjunte la guía de remisión",
+                              }));
+                            }
+                          }}
+                          className="text-red-400 hover:text-red-300 transition-colors"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {enviarGuiaRemision && errores.guiaArchivo && (
+                    <p className="text-xs text-red-400 mt-1">
+                      {errores.guiaArchivo}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Documentos Adjuntos */}
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-white">
-              Documentos Adjuntos *
-            </h3>
-            <div
-              className={`bg-gray-900 border rounded-lg p-3 ${
-                errores.documentosAdjuntos
-                  ? "!border-red-500"
-                  : "!border-gray-800"
-              }`}
-            >
-              <div className="flex justify-end">
-                <input
-                  type="file"
-                  className="hidden"
-                  id="documentos-upload"
-                  onChange={handleDocumentosChange}
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
-                  multiple
-                />
-                <Button
-                  variant="info"
-                  light
-                  className="p-2 rounded-lg transition-colors duration-200 cursor-pointer gap-1.5 bg-gray-800 text-zinc-300 hover:bg-zinc-700"
-                  type="button"
-                  onClick={() =>
-                    document.getElementById("documentos-upload")?.click()
+            {/* checkbox para Documentos Adjunstos   */}
+            <div className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={enviarDocumentos}
+                onChange={() => {
+                  const newValue = !enviarDocumentos;
+                  setEnviarDocumentos(newValue);
+
+                  // Si se desmarca el checkbox, limpiar los campos de documentos
+                  if (!newValue) {
+                    setDocumentosAdjuntos([]);
+                    setDocumentosOriginales([]);
+                    setIngresoCombustible((prev) => ({
+                      ...prev,
+                      documentos: [],
+                    }));
+                    // Limpiar errores relacionados
+                    setErrores((prev: any) => ({
+                      ...prev,
+                      documentosAdjuntos: undefined,
+                    }));
                   }
-                >
-                  <PaperClipIcon className="w-4 h-4" />
-                  Seleccionar archivo
-                </Button>
-              </div>
-
-              {(documentosAdjuntos.length > 0 ||
-                documentosOriginales.length > 0) && (
-                <div className="mt-3 space-y-2">
-                  <h4 className="text-xs font-medium text-zinc-400">
-                    Documentos a subir
-                  </h4>
-                  <div className="grid grid-cols-1 gap-2">
-                    {/* Documentos originales */}
-                    {documentosOriginales.map((file, index) => (
-                      <div
-                        key={`original-doc-${file.id || index}`}
-                        className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
-                      >
-                        <div className="flex items-center gap-2">
-                          {file.tipo === "imagen" ? (
-                            <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
-                              {file.originalFile?.data ? (
-                                <Image
-                                  src={file.originalFile.data}
-                                  alt={file.filename}
-                                  width={32}
-                                  height={32}
-                                  className="object-cover"
-                                  onError={(e) => {
-                                    const target = e.target as HTMLImageElement;
-                                    target.src = "/placeholder-image.png";
-                                  }}
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-zinc-500">
-                                  <DocumentIcon className="w-5 h-5" />
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <DocumentIcon className="w-5 h-5 text-zinc-400" />
-                          )}
-                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
-                            {file.filename}
-                          </span>
-                        </div>
-                        <Button
-                          variant="danger"
-                          light
-                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                          onClick={() => removeDocumentoOriginal(index)}
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    ))}
-
-                    {/* Nuevos documentos */}
-                    {documentosAdjuntos.map((file, index) => (
-                      <div
-                        key={`new-doc-${index}-${file.name}`}
-                        className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
-                      >
-                        <div className="flex items-center gap-2">
-                          {file.type.startsWith("image/") ? (
-                            <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
-                              <Image
-                                src={(file as any).base64Data}
-                                alt={file.name}
-                                width={32}
-                                height={32}
-                                className="object-cover"
-                                onError={(e) => {
-                                  const target = e.target as HTMLImageElement;
-                                  target.src = "/placeholder-image.png";
-                                }}
-                              />
-                            </div>
-                          ) : (
-                            <DocumentIcon className="w-5 h-5 text-zinc-400" />
-                          )}
-                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
-                            {file.name}
-                          </span>
-                        </div>
-                        <Button
-                          variant="danger"
-                          light
-                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                          onClick={() => removeDocumento(index)}
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                }}
+                id="enviarDocumentos"
+                className="accent-blue-500 w-4 h-4"
+              />
+              <label
+                htmlFor="enviarDocumentos"
+                className="text-sm text-zinc-300 cursor-pointer"
+              >
+                Incluir Archivos/Factura
+              </label>
             </div>
-            {errores.documentosAdjuntos && (
-              <p className="text-xs text-red-400 mt-1">
-                {errores.documentosAdjuntos}
-              </p>
+
+            {enviarDocumentos && (
+              <>
+                {/* Titulo de documentos Adjuntos*/}
+                <div className="flex items-center justify-between py-2">
+                  <h3 className="text-xs font-semibold text-white">
+                    Archivos/Factura {enviarDocumentos ? "(*)" : ""}
+                  </h3>
+                </div>
+
+                {/* Archivo de Factura Adjunto */}
+                <div
+                  className={`bg-gray-900 border rounded-lg p-3 ${
+                    enviarDocumentos && errores.documentosAdjuntos
+                      ? "!border-red-500"
+                      : "!border-gray-800"
+                  }`}
+                >
+                  <div className="flex justify-end">
+                    <input
+                      type="file"
+                      className="hidden"
+                      id="documentos-upload"
+                      onChange={handleDocumentosChange}
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                      multiple
+                    />
+                    <Button
+                      variant="info"
+                      light
+                      className="p-2 rounded-lg transition-colors duration-200 cursor-pointer gap-1.5 bg-gray-800 text-zinc-300 hover:bg-zinc-700"
+                      type="button"
+                      onClick={() =>
+                        document.getElementById("documentos-upload")?.click()
+                      }
+                    >
+                      <PaperClipIcon className="w-4 h-4" />
+                      Seleccionar archivo
+                    </Button>
+                  </div>
+
+                  {(documentosAdjuntos.length > 0 ||
+                    documentosOriginales.length > 0) && (
+                    <div className="mt-3 space-y-2">
+                      <h4 className="text-xs font-medium text-zinc-400">
+                        Documentos a subir
+                      </h4>
+                      <div className="grid grid-cols-1 gap-2">
+                        {/* Documentos originales */}
+                        {documentosOriginales.map((file, index) => (
+                          <div
+                            key={`original-doc-${file.id || index}`}
+                            className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                          >
+                            <div className="flex items-center gap-2">
+                              {file.tipo === "imagen" ? (
+                                <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                                  {file.originalFile?.data ? (
+                                    <Image
+                                      src={file.originalFile.data}
+                                      alt={file.filename}
+                                      width={32}
+                                      height={32}
+                                      className="object-cover"
+                                      onError={(e) => {
+                                        const target =
+                                          e.target as HTMLImageElement;
+                                        target.src = "/placeholder-image.png";
+                                      }}
+                                    />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                                      <DocumentIcon className="w-5 h-5" />
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <DocumentIcon className="w-5 h-5 text-zinc-400" />
+                              )}
+                              <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                                {file.filename}
+                              </span>
+                            </div>
+                            <Button
+                              variant="danger"
+                              light
+                              className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
+                              onClick={() => removeDocumentoOriginal(index)}
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        ))}
+
+                        {/* Nuevos documentos */}
+                        {documentosAdjuntos.map((file, index) => (
+                          <div
+                            key={`new-doc-${index}-${file.name}`}
+                            className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                          >
+                            <div className="flex items-center gap-2">
+                              {file.type.startsWith("image/") ? (
+                                <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                                  <Image
+                                    src={(file as any).base64Data}
+                                    alt={file.name}
+                                    width={32}
+                                    height={32}
+                                    className="object-cover"
+                                    onError={(e) => {
+                                      const target =
+                                        e.target as HTMLImageElement;
+                                      target.src = "/placeholder-image.png";
+                                    }}
+                                  />
+                                </div>
+                              ) : (
+                                <DocumentIcon className="w-5 h-5 text-zinc-400" />
+                              )}
+                              <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                                {file.name}
+                              </span>
+                            </div>
+                            <Button
+                              variant="danger"
+                              light
+                              className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
+                              onClick={() => removeDocumento(index)}
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {enviarDocumentos && errores.documentosAdjuntos && (
+                  <p className="text-xs text-red-400 mt-1">
+                    {errores.documentosAdjuntos}
+                  </p>
+                )}
+              </>
             )}
           </div>
 
           {/* Notas */}
           <div>
-            <label className="block text-sm font-medium text-zinc-200">
-              Notas *
-            </label>
-            <textarea
-              className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
-                errores.notas
-                  ? "!border-red-500 focus:!ring-red-500 focus:!border-red-500"
-                  : "!border-zinc-700"
-              }`}
-              value={ingresoCombustible.notas}
-              onChange={(e) => {
-                setIngresoCombustible({
-                  ...ingresoCombustible,
-                  notas: e.target.value,
-                });
-                // Validar en tiempo real
-                setTimeout(() => {
-                  if (ingresoCombustible.notas.trim()) {
-                    setErrores((prev: any) => ({ ...prev, notas: undefined }));
-                  } else {
+            {/* Checkbox de notas  */}
+            <div className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={enviarNotas}
+                onChange={() => {
+                  const newValue = !enviarNotas;
+                  setEnviarNotas(newValue);
+
+                  // Si se desmarca el checkbox, limpiar el campo de notas
+                  if (!newValue) {
+                    setIngresoCombustible((prev) => ({
+                      ...prev,
+                      notas: "",
+                    }));
+                    // Limpiar errores relacionados
                     setErrores((prev: any) => ({
                       ...prev,
-                      notas: "Ingrese notas",
+                      notas: undefined,
                     }));
                   }
-                }, 100);
-              }}
-              maxLength={500}
-              placeholder="Ingrese las notas del ingreso de combustible"
-            />
-            <div className="text-xs text-zinc-500 text-right">
-              {ingresoCombustible.notas.length}/500
+                }}
+                id="enviarNotas"
+                className="accent-blue-500 w-4 h-4"
+              />
+              <label
+                htmlFor="enviarNotas"
+                className="text-sm text-zinc-300 cursor-pointer"
+              >
+                Incluir Notas
+              </label>
             </div>
-            {errores.notas && (
-              <p className="text-xs text-red-400 mt-1">{errores.notas}</p>
+
+            {enviarNotas && (
+              <>
+                {/* Titulo Notas y Checkbox en la misma fila */}
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-sm font-medium text-zinc-200">
+                    Notas {enviarNotas ? "(*)" : ""}
+                  </label>
+                </div>
+
+                {/* input text Notas  */}
+                <textarea
+                  className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                    errores.notas
+                      ? "!border-red-500 focus:!ring-red-500 focus:!border-red-500"
+                      : "!border-zinc-700"
+                  }`}
+                  value={ingresoCombustible.notas}
+                  onChange={(e) => {
+                    setIngresoCombustible({
+                      ...ingresoCombustible,
+                      notas: e.target.value,
+                    });
+                    // Validar en tiempo real solo si enviarNotas es true
+                    setTimeout(() => {
+                      if (!enviarNotas || ingresoCombustible.notas.trim()) {
+                        setErrores((prev: any) => ({
+                          ...prev,
+                          notas: undefined,
+                        }));
+                      } else {
+                        setErrores((prev: any) => ({
+                          ...prev,
+                          notas: "Ingrese notas",
+                        }));
+                      }
+                    }, 100);
+                  }}
+                  maxLength={500}
+                  placeholder="Ingrese las notas del ingreso de combustible"
+                />
+                <div className="text-xs text-zinc-500 text-right">
+                  {ingresoCombustible.notas.length}/500
+                </div>
+                {errores.notas && (
+                  <p className="text-xs text-red-400 mt-1">{errores.notas}</p>
+                )}
+              </>
             )}
           </div>
 

@@ -9,11 +9,11 @@ const CREATE_REPORTE_INGRESO_COMBUSTIBLE = `
     $ids_OC: [String!]
     $combustible_id: String!
     $cantidad_galones: Float!
-    $documentos: [Upload]!
+    $documentos: [Upload]
     $imagenes: [Upload]!
     $fecha_creacion: String!
-    $notas: String!
-    $tipo_guia_remision: TipoGuiaRemisionIC!
+    $notas: String
+    $tipo_guia_remision: TipoGuiaRemisionIC
     $guia_remision: Upload
     $tanqueo_id: String!
   ) {
@@ -46,13 +46,11 @@ const validarInformeIngreso = (reporteIngreso: IngresoCombustibleInput) => {
       throw new Error("La cantidad de galones es requerida");
     }
 
-    if (!reporteIngreso.guia_remision) {
-      throw new Error("La guía de remisión es requerida");
-    }
+    // La guía de remisión es opcional, no se valida aquí
 
-    if (!reporteIngreso.notas) {
-      throw new Error("La nota es requerida");
-    }
+    // if (!reporteIngreso.notas) {
+    //   throw new Error("La nota es requerida");
+    // }
 
     if (!reporteIngreso.reportante_id) {
       throw new Error("El reportante es requerido");
@@ -62,9 +60,12 @@ const validarInformeIngreso = (reporteIngreso: IngresoCombustibleInput) => {
       throw new Error("El tanque es requerido");
     }
 
-    if (!reporteIngreso.tipo_guia_remision) {
-      throw new Error("El tipo de guía de remisión es requerido");
-    }
+    // // El tipo de guía de remisión es requerido solo si hay guía de remisión
+    // if (reporteIngreso.guia_remision && !reporteIngreso.tipo_guia_remision) {
+    //   throw new Error(
+    //     "El tipo de guía de remisión es requerido cuando se incluye una guía de remisión"
+    //   );
+    // }
 
     if (!reporteIngreso.user_id) {
       throw new Error("El usuario es requerido");
@@ -74,9 +75,9 @@ const validarInformeIngreso = (reporteIngreso: IngresoCombustibleInput) => {
       throw new Error("La fecha es requerida");
     }
 
-    if (!reporteIngreso.documentos || reporteIngreso.documentos.length === 0) {
-      throw new Error("Debe incluir al menos un documento adjunto");
-    }
+    // if (!reporteIngreso.documentos || reporteIngreso.documentos.length === 0) {
+    //   throw new Error("Debe incluir al menos un documento adjunto");
+    // }
 
     if (!reporteIngreso.imagenes || reporteIngreso.imagenes.length === 0) {
       throw new Error("Debe incluir al menos una imagen adjunta");
@@ -161,10 +162,18 @@ export const useSincronizarIngreso = () => {
         }) || []
       );
 
-      // Transformar guía de remisión a formato Upload
-      const guiaRemisionUpload = await transformToUpload(
-        reporteIngreso.guia_remision
-      );
+      // Transformar guía de remisión a formato Upload (solo si existe)
+      let guiaRemisionUpload: any = null;
+      if (reporteIngreso.guia_remision) {
+        try {
+          guiaRemisionUpload = await transformToUpload(
+            reporteIngreso.guia_remision
+          );
+        } catch (error) {
+          console.warn("Error al transformar guía de remisión:", error);
+          guiaRemisionUpload = null;
+        }
+      }
 
       const formData = new FormData();
       formData.append(
@@ -175,7 +184,7 @@ export const useSincronizarIngreso = () => {
             ...reporteIngreso,
             documentos: [],
             imagenes: [],
-            guia_remision: null,
+            guia_remision: guiaRemisionUpload ? null : null, // Se manejará en el mapa si existe
           },
         })
       );
@@ -196,8 +205,10 @@ export const useSincronizarIngreso = () => {
         fileIndex++;
       });
 
-      // Mapear guía de remisión
-      mapObject[fileIndex.toString()] = [`variables.guia_remision`];
+      // Mapear guía de remisión solo si existe
+      if (guiaRemisionUpload) {
+        mapObject[fileIndex.toString()] = [`variables.guia_remision`];
+      }
 
       formData.append("map", JSON.stringify(mapObject));
 
@@ -241,16 +252,19 @@ export const useSincronizarIngreso = () => {
         processFile(upload, documentosCount + index)
       );
 
-      // Procesar guía de remisión
-      const totalFiles = documentosUpload.length + imagenesUpload.length;
-      const guiaPromise = processFile(guiaRemisionUpload, totalFiles);
+      // Procesar guía de remisión solo si existe
+      let guiaPromise: Promise<void> | null = null;
+      if (guiaRemisionUpload) {
+        const totalFiles = documentosUpload.length + imagenesUpload.length;
+        guiaPromise = processFile(guiaRemisionUpload, totalFiles);
+      }
 
       // Esperar a que todos los archivos se procesen
-      await Promise.all([
-        ...documentosPromises,
-        ...imagenesPromises,
-        guiaPromise,
-      ]);
+      const allPromises = [...documentosPromises, ...imagenesPromises];
+      if (guiaPromise) {
+        allPromises.push(guiaPromise);
+      }
+      await Promise.all(allPromises);
 
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,

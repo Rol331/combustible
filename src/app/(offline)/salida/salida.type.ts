@@ -9,7 +9,7 @@ export interface SalidaCombustibleInput {
   reportante_id: string;
   combustible_id: string;
   cantidad_galones: number;
-  notas: string;
+  notas?: string;
   imagenes: {
     id?: string;
     url?: string;
@@ -21,7 +21,13 @@ export interface SalidaCombustibleInput {
       data: string; // Base64 data
     } | null;
   }[];
-  horometro: number;
+  horometro?: number;
+  foto_equipo?:
+    | string
+    | {
+        filename: string;
+        data: string; // Base64 data
+      };
   responsable_id: string;
   personal_id: string;
   tanqueo_id: string;

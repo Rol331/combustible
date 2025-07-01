@@ -9,9 +9,10 @@ const CREATE_REPORTE_SALIDA_COMBUSTIBLE = `
     $combustible_id: String!
     $cantidad_galones: Float!
     $notas: String
-    $imagenes: [Upload!]!
+    $foto_equipo: Upload
+    $imagenes: [Upload!]
     $fecha_creacion: Date!
-    $horometro: Float!
+    $horometro: Float
     $responsable_id: String!
     $personal_id: String!
     $tanqueo_id: String!
@@ -28,6 +29,7 @@ const CREATE_REPORTE_SALIDA_COMBUSTIBLE = `
       combustible_id: $combustible_id
       cantidad_galones: $cantidad_galones
       notas: $notas
+      foto_equipo: $foto_equipo
       imagenes: $imagenes
       fecha_creacion: $fecha_creacion
       horometro: $horometro
@@ -84,21 +86,21 @@ const validarInformeSalida = (reporteSalida: SalidaCombustibleInput) => {
       throw new Error("La cantidad de galones es requerida");
     }
 
-    if (!reporteSalida.horometro) {
-      throw new Error("El horómetro es requerido");
-    }
+    // if (!reporteSalida.horometro) {
+    //   throw new Error("El horómetro es requerido");
+    // }
 
     if (!reporteSalida.imagen_sustento) {
       throw new Error("El sustento es requerido");
     }
 
-    if (!reporteSalida.notas) {
-      throw new Error("La nota es requerida");
-    }
+    // if (!reporteSalida.notas) {
+    //   throw new Error("La nota es requerida");
+    // }
 
-    if (!reporteSalida.imagenes || reporteSalida.imagenes.length === 0) {
-      throw new Error("Debe incluir al menos una imagen de incidente adjunta");
-    }
+    // if (!reporteSalida.imagenes || reporteSalida.imagenes.length === 0) {
+    //   throw new Error("Debe incluir al menos una imagen de incidente adjunta");
+    // }
   } catch (error: any) {
     throw new Error(error.message);
   }
@@ -177,6 +179,12 @@ export const useSincronizarSalida = () => {
         reporteSalida.imagen_sustento
       );
 
+      // Transformar foto equipo a formato Upload (opcional)
+      let fotoEquipoUpload = null;
+      if (reporteSalida.foto_equipo) {
+        fotoEquipoUpload = await transformToUpload(reporteSalida.foto_equipo);
+      }
+
       const formData = new FormData();
       formData.append(
         "operations",
@@ -186,6 +194,7 @@ export const useSincronizarSalida = () => {
             ...reporteSalida,
             imagenes: [],
             imagen_sustento: null,
+            foto_equipo: null,
           },
         })
       );
@@ -202,6 +211,13 @@ export const useSincronizarSalida = () => {
 
       // Mapear imagen sustento
       mapObject[fileIndex.toString()] = [`variables.imagen_sustento`];
+      fileIndex++;
+
+      // Mapear foto equipo (si existe)
+      if (fotoEquipoUpload) {
+        mapObject[fileIndex.toString()] = [`variables.foto_equipo`];
+        fileIndex++;
+      }
 
       formData.append("map", JSON.stringify(mapObject));
 
@@ -239,14 +255,27 @@ export const useSincronizarSalida = () => {
         processFile(upload, index)
       );
 
-      // Procesar guía de remisión
+      // Procesar imagen sustento
       const imagenSustentoPromise = processFile(
         imagenSustentoUpload,
         imagenesUpload.length
       );
 
+      // Procesar foto equipo (si existe)
+      let fotoEquipoPromise = Promise.resolve();
+      if (fotoEquipoUpload) {
+        fotoEquipoPromise = processFile(
+          fotoEquipoUpload,
+          imagenesUpload.length + 1
+        );
+      }
+
       // Esperar a que todos los archivos se procesen
-      await Promise.all([...imagenesPromises, imagenSustentoPromise]);
+      await Promise.all([
+        ...imagenesPromises,
+        imagenSustentoPromise,
+        fotoEquipoPromise,
+      ]);
 
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,

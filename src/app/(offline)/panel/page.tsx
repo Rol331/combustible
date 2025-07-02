@@ -8,12 +8,17 @@ import {
   ClipboardDocumentListIcon,
   FireIcon,
   PowerIcon,
+  ArrowPathIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getReportesIngreso, getReportesSalida } from "@/lib/db/indexedDB";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { SyncButton } from "@/components/common/SyncButton";
+import clsx from "clsx";
+import { syncAllData } from "@/hooks";
+import toast from "react-hot-toast";
 
 interface User {
   id: string;
@@ -36,6 +41,10 @@ export default function PanelPage() {
   const [loadingUser, setLoadingUser] = useState(true);
   const router = useRouter();
   const { logout } = useAuth();
+
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string>("");
+  const [errorMessage, setErrorMessage] = useState<string>("");
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -78,54 +87,173 @@ export default function PanelPage() {
     router.push("/login");
   };
 
+  const handleSync = async () => {
+    console.log("Botón de sincronizar presionado");
+    console.log("navigator.onLine:", navigator.onLine);
+
+    // Validación simple y directa
+    if (!navigator.onLine) {
+      console.log("No hay conexión detectada por navigator.onLine");
+      setErrorMessage(
+        "❌ No hay conexión a internet. Por favor, conéctate a internet para sincronizar los datos."
+      );
+
+      // Ocultar el mensaje de error después de 5 segundos
+      setTimeout(() => {
+        setErrorMessage("");
+      }, 5000);
+
+      toast.error(
+        "No hay conexión a internet. Por favor, conéctate a internet para sincronizar los datos."
+      );
+      return;
+    }
+
+    // Verificación adicional rápida
+    let hasInternet = false;
+    try {
+      console.log("Intentando verificar conexión...");
+      const response = await fetch("/api/health", {
+        method: "HEAD",
+        cache: "no-cache",
+      });
+      hasInternet = response.ok;
+      console.log("Respuesta del health check:", response.status);
+    } catch (error) {
+      console.log("Error en health check:", error);
+      hasInternet = false;
+    }
+
+    if (!hasInternet) {
+      console.log("No se pudo verificar la conexión a internet");
+      setErrorMessage(
+        "❌ No hay conexión a internet. Por favor, conéctate a internet para sincronizar los datos."
+      );
+
+      // Ocultar el mensaje de error después de 5 segundos
+      setTimeout(() => {
+        setErrorMessage("");
+      }, 5000);
+
+      toast.error(
+        "No hay conexión a internet. Por favor, conéctate a internet para sincronizar los datos."
+      );
+      return;
+    }
+
+    console.log("Conexión verificada, iniciando sincronización...");
+
+    try {
+      setIsSyncing(true);
+      await syncAllData();
+      toast.success("Datos sincronizados correctamente");
+
+      // Mostrar mensaje de confirmación
+      setSyncMessage("✅ Datos sincronizados correctamente");
+
+      // Recargar la página después de 5 segundos
+      setTimeout(() => {
+        window.location.reload();
+      }, 5000);
+    } catch (error) {
+      console.error("Error al sincronizar:", error);
+      toast.error("Error al sincronizar los datos");
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-900 text-white relative overflow-hidden">
       <div className="max-w-md mx-auto p-3 relative">
         {/* Header */}
-        <div className="bg-gray-900 border border-gray-700 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="flex items-center gap-1">
-            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
-              IC
-            </div>
-            <Link href="/">
-              <span className="text-xs font-semibold text-white">
-                Combustibles
-              </span>
-            </Link>
-          </div>
-          {loadingUser ? (
-            <div className="h-8" />
-          ) : userInfo ? (
-            <div className="flex flex-col items-end gap-2">
-              {/* icono de perfil y nombre del usuario en la misma linea */}
-              <div className="flex items-center gap-2">
-                <div className="bg-gray-800 p-1.5 rounded-md">
-                  <UserCircleIcon className="w-4 h-4 text-gray-300" />
-                </div>
-                <div className="text-right">
-                  <p className="text-xs font-semibold text-white">
-                    {userInfo.name}
-                  </p>
-                </div>
+        <div className="bg-gray-900 border border-gray-700 rounded-lg p-3 mb-3 flex gap-3 shadow-sm hover:shadow-md transition-all duration-300">
+          {/* Columna izquierda: título y botón de sincronizar */}
+          <div className="flex-1 flex flex-col gap-2">
+            {/* titulo del panel */}
+            <div className="flex items-center gap-1">
+              <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
+                IC
               </div>
-              {/* boton de cerrar sesion */}
-              <button
-                onClick={handleLogout}
-                className="bg-red-600 text-white px-3 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-medium hover:bg-red-700 transition-all duration-300 cursor-pointer"
-              >
-                <PowerIcon className="w-4" />
-                Cerrar sesión
-              </button>
+              <Link href="/">
+                <span className="text-xs font-semibold text-white">
+                  Combustibles
+                </span>
+              </Link>
             </div>
-          ) : (
-            <button
-              onClick={handleLoginClick}
-              className="bg-red-600 text-white px-3 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-medium hover:bg-red-700 transition-all duration-300"
-            >
-              <ArrowRightStartOnRectangleIcon className="w-4 h-4" />
-              Iniciar sesión
-            </button>
-          )}
+
+            {/* botton de sincronizar datos */}
+            <div>
+              <button
+                onClick={handleSync}
+                disabled={isSyncing}
+                className={clsx(
+                  "flex cursor-pointer items-center justify-center gap-1 text-xs p-2 rounded-md bg-gray-500/10 w-fit",
+                  isSyncing && "opacity-50 cursor-not-allowed"
+                )}
+              >
+                <ArrowPathIcon
+                  className={clsx("w-4", isSyncing && "animate-spin")}
+                />
+                <div>
+                  {isSyncing ? "Sincronizando..." : "Sincronizar datos"}
+                </div>
+              </button>
+
+              {/* Mensaje de confirmación */}
+              {syncMessage && (
+                <div className="mt-2 text-xs text-green-400 animate-fade-in bg-green-400/10 px-2 py-1 rounded-md border border-green-400/20">
+                  {syncMessage}
+                </div>
+              )}
+
+              {/* Mensaje de error */}
+              {errorMessage && (
+                <div className="mt-2 text-xs text-red-400 animate-fade-in bg-red-400/10 px-2 py-1 rounded-md border border-red-400/20">
+                  {errorMessage}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Columna derecha: informacion del usuario */}
+          <div className="flex-1 flex justify-end">
+            {loadingUser ? (
+              <div className="h-8" />
+            ) : userInfo ? (
+              <div className="flex flex-col items-end gap-2">
+                {/* icono de perfil y nombre del usuario en la misma linea */}
+                <div className="flex items-center justify-end flex-nowrap">
+                  {/* icono de perfil */}
+                  <div className="bg-gray-800 p-1.5 rounded-md flex-shrink-0">
+                    <UserCircleIcon className="w-4 h-4 text-gray-300" />
+                  </div>
+                  {/* nombre del usuario */}
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-xs font-semibold text-white whitespace-nowrap">
+                      {userInfo.name}
+                    </p>
+                  </div>
+                </div>
+                {/* boton de cerrar sesion */}
+                <button
+                  onClick={handleLogout}
+                  className="bg-red-600 text-white px-3 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-medium hover:bg-red-700 transition-all duration-300 cursor-pointer"
+                >
+                  <PowerIcon className="w-4" />
+                  Cerrar sesión
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={handleLoginClick}
+                className="bg-red-600 text-white px-3 py-1.5 rounded-md flex items-center gap-1.5 text-xs font-medium hover:bg-red-700 transition-all duration-300"
+              >
+                <ArrowRightStartOnRectangleIcon className="w-4 h-4" />
+                Iniciar sesión
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Stats */}

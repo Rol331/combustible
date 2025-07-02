@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import Button from '@/components/ui/button';
-import { toast } from 'react-hot-toast';
-import { syncAllData } from '@/hooks/useTipos';
-import { useAuth } from '@/context/AuthContext';
+import { useState } from "react";
+import Button from "@/components/ui/button";
+import { toast } from "react-hot-toast";
+import { syncAllData } from "@/hooks/useTipos";
+import { useAuth } from "@/context/AuthContext";
 
 export function SyncManager() {
   const [isSyncing, setIsSyncing] = useState(false);
@@ -12,10 +12,10 @@ export function SyncManager() {
     try {
       setIsSyncing(true);
       await syncAllData();
-      toast.success('Datos sincronizados correctamente');
+      toast.success("Datos sincronizados correctamente");
     } catch (error) {
-      console.error('Error al sincronizar datos:', error);
-      toast.error('Error al sincronizar datos');
+      console.error("Error al sincronizar datos:", error);
+      toast.error("Error al sincronizar datos");
     } finally {
       setIsSyncing(false);
     }
@@ -33,8 +33,8 @@ export function SyncManager() {
         variant="secondary"
         size="sm"
       >
-        {isSyncing ? 'Sincronizando...' : 'Sincronizar Datos'}
+        {isSyncing ? "Sincronizando..." : "Sincronizar Datos"}
       </Button>
     </div>
   );
-} 
+}

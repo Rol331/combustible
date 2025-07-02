@@ -15,6 +15,10 @@ const urlsToCache = [
   "/listareporte",
   "/rpredictivo",
   "/informe",
+  "/ingreso",
+  "/salida",
+  "/listaingreso",
+  "/listasalida",
 ];
 
 // Lista de rutas que sabemos que son offline
@@ -24,6 +28,10 @@ const offlineRoutes = [
   "/listareporte",
   "/rpredictivo",
   "/informe",
+  "/ingreso",
+  "/salida",
+  "/listaingreso",
+  "/listasalida",
 ];
 
 // Instalación del Service Worker

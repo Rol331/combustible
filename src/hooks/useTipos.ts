@@ -15,7 +15,7 @@ import { Obra, Usuario } from "@/types/tipos.types";
 import { rolService } from "@/services/rolService";
 import { Rol } from "@/types/rol.types";
 import {
-  LIST_OBRAS,
+  LIST_OBRAS_BY_USER,
   LIST_CARGOS,
   LIST_MAQUINARIAS,
   LIST_ROLES,
@@ -42,7 +42,11 @@ interface TipoRecurso {
 }
 
 // Función para cargar datos desde la API
-export async function loadDataFromAPI(token: string, query: string) {
+export async function loadDataFromAPI(
+  token: string,
+  query: string,
+  variables?: Record<string, any>
+) {
   try {
     if (!token) {
       throw new Error("Token de autenticación no proporcionado");
@@ -60,7 +64,10 @@ export async function loadDataFromAPI(token: string, query: string) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({
+          query,
+          variables: variables || {},
+        }),
       }
     );
 
@@ -211,11 +218,12 @@ export async function syncAllData() {
     const syncData = async <T extends { id: string }>(
       storeName: DBStore,
       query: string,
-      dataName: string
+      dataName: string,
+      variables?: Record<string, any>
     ): Promise<void> => {
       try {
         console.log(`Sincronizando ${dataName}...`);
-        const data = (await loadDataFromAPI(token, query)) as T[];
+        const data = (await loadDataFromAPI(token, query, variables)) as T[];
         await saveItems<T>(storeName, data);
         console.log(`${dataName} sincronizados:`, data.length);
       } catch (error) {
@@ -224,10 +232,36 @@ export async function syncAllData() {
       }
     };
 
+    // Obtener el user_id del localStorage
+    const userId =
+      typeof window !== "undefined" ? localStorage.getItem("user_id") : null;
+    if (!userId) {
+      console.warn(
+        "No se encontró el user_id en localStorage, intentando obtener del token..."
+      );
+      // Intentar obtener el user_id del token si es posible
+      const token = getCookie("auth_token");
+      if (!token) {
+        throw new Error(
+          "No se encontró el user_id en localStorage ni token de autenticación"
+        );
+      }
+      // Por ahora, continuar sin obras hasta que se resuelva el user_id
+      console.warn("Continuando sincronización sin obras por falta de user_id");
+    }
+
     // Sincronizar cada tipo de dato
     await syncData<Rol>(DBStore.ROLES, LIST_ROLES, "roles");
 
-    await syncData<Obra>(DBStore.OBRAS, LIST_OBRAS, "obras");
+    // Sincronizar obras solo si tenemos user_id
+    if (userId) {
+      await syncData<Obra>(DBStore.OBRAS, LIST_OBRAS_BY_USER, "obras", {
+        user_id: userId,
+      });
+    } else {
+      console.warn("Omitiendo sincronización de obras por falta de user_id");
+    }
+
     await syncData<Cargo>(DBStore.CARGOS, LIST_CARGOS, "cargos");
     await syncData<Maquinaria>(
       DBStore.MAQUINARIAS,
@@ -290,12 +324,14 @@ export async function syncAllData() {
  * @param storeName Nombre del store en IndexedDB
  * @param queryKey Clave para el caché
  * @param graphqlQuery Consulta GraphQL a ejecutar
+ * @param variables Variables opcionales para la consulta GraphQL
  * @returns Datos y estado de carga
  */
 function useTiposData<T>(
   storeName: DBStore,
   queryKey: string,
-  graphqlQuery: string
+  graphqlQuery: string,
+  variables?: Record<string, any>
 ) {
   const [data, setData] = useState<T[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -330,7 +366,7 @@ function useTiposData<T>(
           return;
         }
 
-        const apiData = await loadDataFromAPI(token, graphqlQuery);
+        const apiData = await loadDataFromAPI(token, graphqlQuery, variables);
 
         // Guardar en IndexedDB para uso futuro
         await saveItems<T>(storeName, apiData);
@@ -354,7 +390,21 @@ function useTiposData<T>(
  * @returns Datos de obras y estado de carga
  */
 export function useObra() {
-  return useTiposData<Obra>(DBStore.OBRAS, "obras", LIST_OBRAS);
+  const userId =
+    typeof window !== "undefined" ? localStorage.getItem("user_id") : null;
+
+  // Si no hay user_id, retornar datos vacíos con error
+  if (!userId) {
+    return {
+      data: [],
+      isLoading: false,
+      error: new Error("No se encontró el user_id para cargar las obras"),
+    };
+  }
+
+  return useTiposData<Obra>(DBStore.OBRAS, "obras", LIST_OBRAS_BY_USER, {
+    user_id: userId,
+  });
 }
 
 /**

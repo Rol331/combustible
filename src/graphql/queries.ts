@@ -38,6 +38,17 @@ export const LIST_CARGOS = `
   }
 `;
 
+export const LIST_OBRAS_BY_USER = `
+  query ListObrasByUser($user_id: String!) {
+    getObrasByUsuario(user_id: $user_id) {
+    id
+    nombre
+    descripcion
+    estado
+    }
+  }
+`;
+
 export const LIST_MAQUINARIAS = `
   query listVMaquinarias {
     listaMaquinarias {

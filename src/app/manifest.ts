@@ -56,6 +56,18 @@ export default function manifest(): MetadataRoute.Manifest {
         description: "Ver reportes",
         icons: [{ src: "/icons/pwa-icon.svg", sizes: "192x192" }],
       },
+      {
+        name: "Lista de Ingreso de combustibles",
+        url: "/listaingreso",
+        description: "Ver ingreso de combustibles",
+        icons: [{ src: "/icons/pwa-icon.svg", sizes: "192x192" }],
+      },
+      {
+        name: "Lista de Salida de combustibles",
+        url: "/listasalida",
+        description: "Ver salida de combustibles",
+        icons: [{ src: "/icons/pwa-icon.svg", sizes: "192x192" }],
+      },
     ],
     related_applications: [],
     prefer_related_applications: false,

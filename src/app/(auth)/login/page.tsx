@@ -61,7 +61,7 @@ export default function LoginPage() {
       }
       const response = await authService.login(email, password);
 
-      console.log(response);
+      // console.log(response);
       const userData = {
         id: response.id,
         name: response.nombresA,

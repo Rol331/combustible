@@ -39,9 +39,13 @@ export function middleware(request: NextRequest) {
 
   // Verificar si la ruta es una de las rutas offline
   // "/panel",
-  const isOfflinePage = ["/", "/listareporte", "/chat", "/reporte"].includes(
-    request.nextUrl.pathname
-  );
+  const isOfflinePage = [
+    "/",
+    "/panel",
+    "/listareporte",
+    "/chat",
+    "/reporte",
+  ].includes(request.nextUrl.pathname);
 
   // Permitir acceso a páginas públicas y offline sin autenticación
   if (isPublicPage || isOfflinePage) {

@@ -127,7 +127,7 @@ export default function PanelPage() {
     if (!hasInternet) {
       console.log("No se pudo verificar la conexión a internet");
       setErrorMessage(
-        "❌ No hay conexión a internet. Por favor, conéctate a internet para sincronizar los datos."
+        "❌ No hay conexión a internet. Por favor, conéctate a internet para recargar los datos."
       );
 
       // Ocultar el mensaje de error después de 5 segundos
@@ -149,7 +149,7 @@ export default function PanelPage() {
       toast.success("Datos sincronizados correctamente");
 
       // Mostrar mensaje de confirmación
-      setSyncMessage("✅ Datos sincronizados correctamente");
+      setSyncMessage("✅ Datos recargados correctamente");
 
       // Recargar la página después de 5 segundos
       setTimeout(() => {
@@ -197,9 +197,7 @@ export default function PanelPage() {
                     <ArrowPathIcon
                       className={clsx("w-4", isSyncing && "animate-spin")}
                     />
-                    <div>
-                      {isSyncing ? "Sincronizando..." : "Sincronizar datos"}
-                    </div>
+                    <div>{isSyncing ? "Recargando..." : "Recargar datos"}</div>
                   </button>
 
                   {/* Mensaje de confirmación */}

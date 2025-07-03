@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v17";
-const API_CACHE_NAME = "inacombustible-api-cache-v17";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v17";
+const CACHE_NAME = "inacombustible-cache-v18";
+const API_CACHE_NAME = "inacombustible-api-cache-v18";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v18";
 
 // URLs a cachear - usando las rutas reales que se ven en el navegador
 const urlsToCache = [
@@ -44,10 +44,7 @@ self.addEventListener("install", (event) => {
       return Promise.all(
         urlsToCache.map((url) => {
           console.log(`Intentando cachear: ${url}`);
-          return cache.add(url).catch((error) => {
-            console.warn(`Error al cachear ${url}:`, error);
-            return Promise.resolve();
-          });
+          return cache.add(url).catch(() => Promise.resolve());
         })
       );
     })
@@ -76,7 +73,11 @@ self.addEventListener("fetch", (event) => {
         }
         return fetch(event.request)
           .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
+            if (
+              networkResponse &&
+              networkResponse.status === 200 &&
+              networkResponse.type === "basic"
+            ) {
               const responseToCache = networkResponse.clone();
               caches.open(CACHE_NAME).then((cache) => {
                 cache.put(event.request, responseToCache);
@@ -85,11 +86,14 @@ self.addEventListener("fetch", (event) => {
             return networkResponse;
           })
           .catch(() => {
-            return caches.match(event.request).then((cachedResponse) => {
-              if (cachedResponse) {
-                return cachedResponse;
-              }
+            // Solo devolver '/' como fallback si es navegación
+            if (event.request.mode === "navigate") {
               return caches.match("/");
+            }
+            // Para archivos estáticos, devolver error vacío
+            return new Response("", {
+              status: 503,
+              statusText: "Service Unavailable",
             });
           });
       })
@@ -131,7 +135,8 @@ self.addEventListener("fetch", (event) => {
         if (
           response &&
           response.status === 200 &&
-          event.request.method === "GET"
+          event.request.method === "GET" &&
+          response.type === "basic"
         ) {
           const responseToCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
@@ -146,9 +151,11 @@ self.addEventListener("fetch", (event) => {
             if (response) {
               return response;
             }
+            // Solo devolver '/' como fallback si es navegación
             if (event.request.mode === "navigate") {
               return caches.match("/");
             }
+            // Para archivos estáticos, devolver error vacío
             return new Response("", {
               status: 503,
               statusText: "Service Unavailable",

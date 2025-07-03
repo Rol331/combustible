@@ -31,12 +31,17 @@ export interface SalidaCombustibleInput {
   responsable_id: string;
   personal_id: string;
   tanqueo_id: string;
-  imagen_sustento:
-    | string
-    | {
-        filename: string;
-        data: string; // Base64 data
-      };
+  imagenes_sustento: {
+    id?: string;
+    url?: string;
+    tipo?: "imagen" | "documento";
+    file?: {
+      filename: string;
+      mimetype: string;
+      encoding: string;
+      data: string; // Base64 data
+    } | null;
+  }[];
   obra_id: string;
   maquinaria_id?: string;
   recurso_activo_fijo_id?: string;

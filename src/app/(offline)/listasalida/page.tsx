@@ -115,23 +115,12 @@ export default function ListaSalidaPage() {
         throw new Error("La cantidad de galones es requerida");
       }
 
-      // if (!reporteSalida.horometro) {
-      //   throw new Error("El horómetro es requerido");
-      // }
-
-      if (!reporteSalida.imagen_sustento) {
+      if (
+        !reporteSalida.imagenes_sustento ||
+        reporteSalida.imagenes_sustento.length === 0
+      ) {
         throw new Error("El sustento es requerido");
       }
-
-      // if (!reporteSalida.notas) {
-      //   throw new Error("La nota es requerida");
-      // }
-
-      // if (!reporteSalida.imagenes || reporteSalida.imagenes.length === 0) {
-      //   throw new Error(
-      //     "Debe incluir al menos una imagen de incidente adjunta"
-      //   );
-      // }
     } catch (error: any) {
       throw new Error(error.message);
     }
@@ -227,6 +216,9 @@ export default function ListaSalidaPage() {
       validarInformeSalida(reporteSalida.data);
 
       let imagenes = await archivosFiltrados(reporteSalida.data.imagenes);
+      let imagenesSustento = await archivosFiltrados(
+        reporteSalida.data.imagenes_sustento
+      );
 
       const salidaCombustibleParams = {
         user_id: reporteSalida.data.user_id,
@@ -253,7 +245,7 @@ export default function ListaSalidaPage() {
         ...(reporteSalida.data.nombre_equipo_nuevo
           ? { nombre_equipo_nuevo: reporteSalida.data.nombre_equipo_nuevo }
           : {}),
-        imagen_sustento: reporteSalida.data.imagen_sustento,
+        imagenes_sustento: imagenesSustento,
         foto_equipo: reporteSalida.data.foto_equipo || null,
       };
 

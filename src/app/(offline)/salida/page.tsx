@@ -74,16 +74,24 @@ function SalidaForm() {
       equipo_id: "",
       obra_id: "",
       nombre_equipo_nuevo: "",
-      imagen_sustento: "",
+      imagenes_sustento: [],
       foto_equipo: "",
     });
 
-  const [fotoSustento, setFotoSustento] = useState<File | null>(null);
-  const [fotoSustentoOriginal, setFotoSustentoOriginal] = useState<{
-    filename: string;
-    data: string;
-    mimetype: string;
-  } | null>(null);
+  const [fotosSustento, setFotosSustento] = useState<File[]>([]);
+  const [fotosSustentoOriginales, setFotosSustentoOriginales] = useState<
+    Array<{
+      id: string;
+      tipo: "imagen" | "documento";
+      url?: string;
+      filename: string;
+      thumbnailUrl?: string;
+      originalFile?: {
+        data: string;
+        mimetype: string;
+      };
+    }>
+  >([]);
   const [fotoEquipo, setFotoEquipo] = useState<File | null>(null);
   const [fotoEquipoOriginal, setFotoEquipoOriginal] = useState<{
     filename: string;
@@ -435,31 +443,127 @@ function SalidaForm() {
     }
   };
 
+  const handleSustentoFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const newFiles = Array.from(e.target.files).filter(validateFile);
+
+      try {
+        // Convertir cada archivo a base64
+        const processedFiles = await Promise.all(
+          newFiles.map(async (file) => {
+            return new Promise<File>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const base64Data = reader.result as string;
+                if (!base64Data) {
+                  reject(
+                    new Error(
+                      `Error al convertir el archivo ${file.name} a base64`
+                    )
+                  );
+                  return;
+                }
+                // Crear un nuevo archivo con la propiedad base64
+                const fileWithBase64 = Object.assign(file, { base64Data });
+                resolve(fileWithBase64);
+              };
+              reader.onerror = () => {
+                reject(new Error(`Error al leer el archivo ${file.name}`));
+              };
+              reader.readAsDataURL(file);
+            });
+          })
+        );
+
+        setFotosSustento((prev) => [...prev, ...processedFiles]);
+
+        // Actualizar salidaCombustible.imagenes_sustento con los archivos procesados
+        const imagenesSustentoData = processedFiles.map((file) => ({
+          tipo: file.type.startsWith("image/")
+            ? ("imagen" as const)
+            : ("documento" as const),
+          file: {
+            filename: file.name,
+            mimetype: file.type,
+            encoding: "base64",
+            data: (file as any).base64Data,
+          },
+        }));
+
+        setSalidaCombustible((prev) => ({
+          ...prev,
+          imagenes_sustento: [
+            ...prev.imagenes_sustento,
+            ...imagenesSustentoData,
+          ],
+        }));
+      } catch (error) {
+        console.error("Error al procesar los archivos de sustento:", error);
+        toast.error(
+          "Error al procesar los archivos de sustento. Por favor, intente nuevamente."
+        );
+      }
+    }
+  };
+
   const removeFile = (
     index: number,
     isOriginal: boolean = false,
-    fileId?: string
+    fileId?: string,
+    type: "incidentes" | "sustento" = "incidentes"
   ) => {
-    if (isOriginal && fileId) {
-      setArchivosOriginales((prev) => prev.filter((_, i) => i !== index));
+    if (type === "incidentes") {
+      if (isOriginal && fileId) {
+        setArchivosOriginales((prev) => prev.filter((_, i) => i !== index));
 
-      // Actualizar salidaCombustible.imagenes eliminando el archivo original
-      setSalidaCombustible((prev) => ({
-        ...prev,
-        imagenes: prev.imagenes.filter((_, i) => i !== index),
-      }));
-    } else {
-      setImagenesIncidentes((prev) => prev.filter((_, i) => i !== index));
+        // Actualizar salidaCombustible.imagenes eliminando el archivo original
+        setSalidaCombustible((prev) => ({
+          ...prev,
+          imagenes: prev.imagenes.filter((_, i) => i !== index),
+        }));
+      } else {
+        setImagenesIncidentes((prev) => prev.filter((_, i) => i !== index));
 
-      // Actualizar salidaCombustible.imagenes eliminando el archivo nuevo
-      // Necesitamos calcular el índice correcto considerando los archivos originales
-      const originalFilesCount = archivosOriginales.length;
-      const actualIndex = originalFilesCount + index;
+        // Actualizar salidaCombustible.imagenes eliminando el archivo nuevo
+        // Necesitamos calcular el índice correcto considerando los archivos originales
+        const originalFilesCount = archivosOriginales.length;
+        const actualIndex = originalFilesCount + index;
 
-      setSalidaCombustible((prev) => ({
-        ...prev,
-        imagenes: prev.imagenes.filter((_, i) => i !== actualIndex),
-      }));
+        setSalidaCombustible((prev) => ({
+          ...prev,
+          imagenes: prev.imagenes.filter((_, i) => i !== actualIndex),
+        }));
+      }
+    } else if (type === "sustento") {
+      if (isOriginal && fileId) {
+        setFotosSustentoOriginales((prev) =>
+          prev.filter((_, i) => i !== index)
+        );
+
+        // Actualizar salidaCombustible.imagenes_sustento eliminando el archivo original
+        setSalidaCombustible((prev) => ({
+          ...prev,
+          imagenes_sustento: prev.imagenes_sustento.filter(
+            (_, i) => i !== index
+          ),
+        }));
+      } else {
+        setFotosSustento((prev) => prev.filter((_, i) => i !== index));
+
+        // Actualizar salidaCombustible.imagenes_sustento eliminando el archivo nuevo
+        // Necesitamos calcular el índice correcto considerando los archivos originales
+        const originalFilesCount = fotosSustentoOriginales.length;
+        const actualIndex = originalFilesCount + index;
+
+        setSalidaCombustible((prev) => ({
+          ...prev,
+          imagenes_sustento: prev.imagenes_sustento.filter(
+            (_, i) => i !== actualIndex
+          ),
+        }));
+      }
     }
   };
 
@@ -508,8 +612,8 @@ function SalidaForm() {
     )
       err.fotoEquipo = "Adjunte la foto del equipo";
 
-    if (!salidaCombustible.imagen_sustento)
-      err.fotoSustento = "Adjunte la foto sustento";
+    if (salidaCombustible.imagenes_sustento.length === 0)
+      err.fotoSustento = "Adjunte al menos una foto sustento";
     // Validar notas solo si enviarIncidentes es true
     if (enviarIncidentes && !salidaCombustible?.notas?.trim())
       err.notas = "Ingrese las notas de la salida de combustible";
@@ -583,15 +687,8 @@ function SalidaForm() {
     }
 
     // Foto sustento
-    if (
-      !fotoSustento &&
-      !fotoSustentoOriginal &&
-      !(
-        typeof salidaCombustible.imagen_sustento === "object" &&
-        salidaCombustible.imagen_sustento !== null
-      )
-    ) {
-      err.fotoSustento = "Adjunte la foto sustento";
+    if (salidaCombustible.imagenes_sustento.length === 0) {
+      err.fotoSustento = "Adjunte al menos una foto sustento";
     }
 
     // Notas
@@ -637,7 +734,7 @@ function SalidaForm() {
     salidaCombustible.nombre_equipo_nuevo,
     salidaCombustible.cantidad_galones,
     salidaCombustible.horometro,
-    salidaCombustible.imagen_sustento,
+    salidaCombustible.imagenes_sustento.length,
     salidaCombustible.notas,
     salidaCombustible.imagenes.length,
   ]);
@@ -885,26 +982,52 @@ function SalidaForm() {
         setArchivosOriginales(imagenesProcesadas);
       }
 
-      // Procesar foto de sustento original si existe
-      if (reporteSalida.data.imagen_sustento) {
-        // Verificar si es el formato nuevo (objeto) o antiguo (string)
-        if (
-          typeof reporteSalida.data.imagen_sustento === "object" &&
-          reporteSalida.data.imagen_sustento !== null
-        ) {
-          // Formato nuevo: ya tiene filename y data
-          setSalidaCombustible((prev) => ({
-            ...prev,
-            imagen_sustento: reporteSalida.data.imagen_sustento,
-          }));
-        } else {
-          // Formato antiguo: solo string base64, generar nombre genérico
-          setFotoSustentoOriginal({
-            filename: `foto_sustento_${Date.now()}.jpg`,
-            data: reporteSalida.data.imagen_sustento,
-            mimetype: "image/jpeg",
-          });
-        }
+      // Procesar fotos de sustento originales si existen
+      if (
+        reporteSalida.data.imagenes_sustento &&
+        reporteSalida.data.imagenes_sustento.length > 0 &&
+        reporteSalida.estado !== "sincronizado"
+      ) {
+        const fotosSustentoProcesadas =
+          reporteSalida.data.imagenes_sustento.map(
+            (imagen: {
+              id?: string;
+              tipo: string;
+              url?: string;
+              filename?: string;
+              file?: {
+                data: string;
+                mimetype: string;
+                filename?: string;
+              };
+            }) => {
+              const esImagen =
+                imagen.tipo === "imagen" ||
+                (imagen.file?.mimetype &&
+                  imagen.file.mimetype.startsWith("image/"));
+
+              const nombreArchivo =
+                imagen.file?.filename ||
+                imagen.filename ||
+                `foto_sustento_${Date.now()}.${esImagen ? "jpg" : "pdf"}`;
+
+              return {
+                id: imagen.id || crypto.randomUUID(),
+                filename: nombreArchivo,
+                tipo: esImagen ? ("imagen" as const) : ("documento" as const),
+                originalFile: imagen.file
+                  ? {
+                      data: imagen.file.data,
+                      mimetype:
+                        imagen.file.mimetype ||
+                        (esImagen ? "image/jpeg" : "application/pdf"),
+                    }
+                  : undefined,
+              };
+            }
+          );
+
+        setFotosSustentoOriginales(fotosSustentoProcesadas);
       }
 
       // Procesar foto del equipo original si existe
@@ -1737,122 +1860,139 @@ function SalidaForm() {
           )}
         </div>
 
-        {/* Foto Sustento Adjunto */}
+        {/* Fotos Sustento Adjuntas */}
         <div>
           <label className="block text-sm font-medium text-zinc-200">
-            Foto Sustento Adjunto *
+            Fotos Sustento Adjuntas *
           </label>
           <div className="mt-2">
             <div
-              className={`relative bg-gray-800 border-2 border-dashed rounded-lg p-4 transition-all duration-300 hover:border-blue-500 hover:bg-gray-750 focus-within:border-blue-500 focus-within:bg-gray-750 ${
+              className={`bg-gray-900 border rounded-lg p-3 ${
                 hasSubmitted && errores.fotoSustento
-                  ? "!border-red-500 hover:!border-red-400"
-                  : "border-zinc-600"
+                  ? "!border-red-500"
+                  : "border-gray-800"
               }`}
             >
-              <input
-                type="file"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    const file = e.target.files[0];
-                    if (validateFile(file)) {
-                      setFotoSustento(file);
-                      // Convertir archivo a base64 y guardar en estado
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        const base64Data = reader.result as string;
-                        if (base64Data) {
-                          setSalidaCombustible({
-                            ...salidaCombustible,
-                            imagen_sustento: {
-                              filename: file.name,
-                              data: base64Data,
-                            },
-                          });
-                          // Validar en tiempo real
-                          setErrores((prev: any) => ({
-                            ...prev,
-                            fotoSustento: undefined,
-                          }));
-                        }
-                      };
-                      reader.readAsDataURL(file);
-                    }
-                  } else {
-                    // Si no hay archivo seleccionado, limpiar el estado
-                    setFotoSustento(null);
-                    setSalidaCombustible({
-                      ...salidaCombustible,
-                      imagen_sustento: "",
-                    });
-                    // Validar en tiempo real
-                    setErrores((prev: any) => ({
-                      ...prev,
-                      fotoSustento: "Adjunte la foto sustento",
-                    }));
+              <div className="flex justify-end">
+                <input
+                  type="file"
+                  className="hidden"
+                  id="sustento-upload"
+                  onChange={handleSustentoFileChange}
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                  multiple
+                />
+                <Button
+                  variant="info"
+                  light
+                  className="p-2 rounded-lg transition-colors duration-200 cursor-pointer gap-1.5 bg-gray-800 text-zinc-300 hover:bg-zinc-700"
+                  type="button"
+                  onClick={() =>
+                    document.getElementById("sustento-upload")?.click()
                   }
-                }}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                accept="image/*"
-              />
-              <div className="flex items-center justify-center gap-2 text-zinc-400">
-                <PaperClipIcon className="w-5 h-5" />
-                <span className="text-sm font-medium">
-                  {fotoSustento
-                    ? fotoSustento.name
-                    : fotoSustentoOriginal
-                    ? fotoSustentoOriginal.filename
-                    : typeof salidaCombustible.imagen_sustento === "object" &&
-                      salidaCombustible.imagen_sustento !== null
-                    ? (
-                        salidaCombustible.imagen_sustento as {
-                          filename: string;
-                          data: string;
-                        }
-                      ).filename
-                    : "Haz clic para seleccionar archivo"}
-                </span>
+                >
+                  <PaperClipIcon className="w-4 h-4" />
+                  Seleccionar archivo
+                </Button>
               </div>
-              {(fotoSustento ||
-                fotoSustentoOriginal ||
-                (typeof salidaCombustible.imagen_sustento === "object" &&
-                  salidaCombustible.imagen_sustento !== null)) && (
-                <div className="mt-2 p-2 bg-gray-900 rounded border border-zinc-700 flex items-center justify-between">
-                  <span className="text-xs text-zinc-300 flex items-center gap-1">
-                    <DocumentIcon className="w-3 h-3" />
-                    {fotoSustento
-                      ? fotoSustento.name
-                      : fotoSustentoOriginal
-                      ? fotoSustentoOriginal.filename
-                      : typeof salidaCombustible.imagen_sustento === "object" &&
-                        salidaCombustible.imagen_sustento !== null
-                      ? (
-                          salidaCombustible.imagen_sustento as {
-                            filename: string;
-                            data: string;
+
+              {(fotosSustento.length > 0 ||
+                fotosSustentoOriginales.length > 0) && (
+                <div className="mt-3 space-y-2">
+                  <h4 className="text-xs font-medium text-zinc-400">
+                    Archivos de sustento a subir
+                  </h4>
+                  <div className="grid grid-cols-1 gap-2">
+                    {/* Archivos originales de sustento */}
+                    {fotosSustentoOriginales.map((file, index) => (
+                      <div
+                        key={`sustento-original-${file.id || index}`}
+                        className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                      >
+                        <div className="flex items-center gap-2">
+                          {file.tipo === "imagen" ? (
+                            <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                              {file.originalFile?.data ? (
+                                <div className="relative w-20 h-20">
+                                  <Image
+                                    src={file.originalFile.data}
+                                    alt={file.filename}
+                                    fill
+                                    className="object-cover rounded"
+                                    onError={(e) => {
+                                      const target =
+                                        e.target as HTMLImageElement;
+                                      target.src = "/placeholder-image.png";
+                                    }}
+                                  />
+                                </div>
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                                  <DocumentIcon className="w-5 h-5" />
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <DocumentIcon className="w-5 h-5 text-zinc-400" />
+                          )}
+                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                            {file.filename}
+                          </span>
+                        </div>
+                        <Button
+                          variant="danger"
+                          light
+                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
+                          onClick={() =>
+                            removeFile(index, true, file.id, "sustento")
                           }
-                        ).filename
-                      : "Archivo de foto sustento"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFotoSustento(null);
-                      setFotoSustentoOriginal(null);
-                      setSalidaCombustible({
-                        ...salidaCombustible,
-                        imagen_sustento: "",
-                      });
-                      // Validar en tiempo real
-                      setErrores((prev: any) => ({
-                        ...prev,
-                        fotoSustento: "Adjunte la foto sustento",
-                      }));
-                    }}
-                    className="text-red-400 hover:text-red-300 transition-colors"
-                  >
-                    <TrashIcon className="w-4 h-4" />
-                  </button>
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+
+                    {/* Nuevos archivos de sustento */}
+                    {fotosSustento.map((file, index) => (
+                      <div
+                        key={`sustento-new-${index}-${file.name}`}
+                        className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                      >
+                        <div className="flex items-center gap-2">
+                          {file.type.startsWith("image/") ? (
+                            <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                              <Image
+                                src={(file as any).base64Data}
+                                alt={file.name}
+                                width={32}
+                                height={32}
+                                className="object-cover"
+                                onError={(e) => {
+                                  const target = e.target as HTMLImageElement;
+                                  target.src = "/placeholder-image.png";
+                                }}
+                              />
+                            </div>
+                          ) : (
+                            <DocumentIcon className="w-5 h-5 text-zinc-400" />
+                          )}
+                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                            {file.name}
+                          </span>
+                        </div>
+                        <Button
+                          variant="danger"
+                          light
+                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
+                          onClick={() =>
+                            removeFile(index, false, undefined, "sustento")
+                          }
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

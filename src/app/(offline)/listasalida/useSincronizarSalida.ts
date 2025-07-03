@@ -21,7 +21,7 @@ const CREATE_REPORTE_SALIDA_COMBUSTIBLE = `
     $tipo_equipo: String!
     $obra_id: String!
     $nombre_equipo_nuevo: String
-    $imagen_sustento: Upload!
+    $imagenes_sustento: [Upload!]!
   ) {
     addSalidaCombustible(
       user_id: $user_id
@@ -41,7 +41,7 @@ const CREATE_REPORTE_SALIDA_COMBUSTIBLE = `
       tipo_equipo: $tipo_equipo
       obra_id: $obra_id
       nombre_equipo_nuevo: $nombre_equipo_nuevo
-      imagen_sustento: $imagen_sustento
+      imagenes_sustento: $imagenes_sustento
     ) {
       id
     }
@@ -90,7 +90,10 @@ const validarInformeSalida = (reporteSalida: SalidaCombustibleInput) => {
     //   throw new Error("El horómetro es requerido");
     // }
 
-    if (!reporteSalida.imagen_sustento) {
+    if (
+      !reporteSalida.imagenes_sustento ||
+      reporteSalida.imagenes_sustento.length === 0
+    ) {
       throw new Error("El sustento es requerido");
     }
 
@@ -174,9 +177,11 @@ export const useSincronizarSalida = () => {
         }) || []
       );
 
-      // Transformar imagen sustento a formato Upload
-      const imagenSustentoUpload = await transformToUpload(
-        reporteSalida.imagen_sustento
+      // Transformar imágenes de sustento a formato Upload
+      const imagenesSustentoUpload = await Promise.all(
+        reporteSalida.imagenes_sustento?.map(async (img) => {
+          return await transformToUpload(img);
+        }) || []
       );
 
       // Transformar foto equipo a formato Upload (opcional)
@@ -193,7 +198,7 @@ export const useSincronizarSalida = () => {
           variables: {
             ...reporteSalida,
             imagenes: [],
-            imagen_sustento: null,
+            imagenes_sustento: [],
             foto_equipo: null,
           },
         })
@@ -209,9 +214,13 @@ export const useSincronizarSalida = () => {
         fileIndex++;
       });
 
-      // Mapear imagen sustento
-      mapObject[fileIndex.toString()] = [`variables.imagen_sustento`];
-      fileIndex++;
+      // Mapear imágenes de sustento
+      imagenesSustentoUpload.forEach((_, index) => {
+        mapObject[fileIndex.toString()] = [
+          `variables.imagenes_sustento.${index}`,
+        ];
+        fileIndex++;
+      });
 
       // Mapear foto equipo (si existe)
       if (fotoEquipoUpload) {
@@ -255,10 +264,9 @@ export const useSincronizarSalida = () => {
         processFile(upload, index)
       );
 
-      // Procesar imagen sustento
-      const imagenSustentoPromise = processFile(
-        imagenSustentoUpload,
-        imagenesUpload.length
+      // Procesar imágenes de sustento
+      const imagenesSustentoPromises = imagenesSustentoUpload.map(
+        (upload, index) => processFile(upload, imagenesUpload.length + index)
       );
 
       // Procesar foto equipo (si existe)
@@ -266,14 +274,14 @@ export const useSincronizarSalida = () => {
       if (fotoEquipoUpload) {
         fotoEquipoPromise = processFile(
           fotoEquipoUpload,
-          imagenesUpload.length + 1
+          imagenesUpload.length + imagenesSustentoUpload.length
         );
       }
 
       // Esperar a que todos los archivos se procesen
       await Promise.all([
         ...imagenesPromises,
-        imagenSustentoPromise,
+        ...imagenesSustentoPromises,
         fotoEquipoPromise,
       ]);
 

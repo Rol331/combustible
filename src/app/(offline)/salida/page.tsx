@@ -1625,13 +1625,16 @@ function SalidaForm() {
 
         {/* Cantidad de Galones*/}
         <div className="flex flex-col sm:flex-row gap-2">
-          {/* Input Cantidad de Galones */}
+          {/* Div para Cantidad de Galones */}
           <div className="flex-1">
             <label className="block text-sm font-medium text-zinc-200">
               Cantidad de Galones *
             </label>
+
+            {/* Input Cantidad de Galones */}
             <input
               type="number"
+              step="0.01"
               className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
                 hasSubmitted && errores.galones
                   ? "!border-red-500 focus:!ring-red-500"
@@ -1641,7 +1644,7 @@ function SalidaForm() {
               onChange={(e) =>
                 setSalidaCombustible({
                   ...salidaCombustible,
-                  cantidad_galones: parseFloat(e.target.value),
+                  cantidad_galones: parseFloat(e.target.value) || 0,
                 })
               }
               min={0}
@@ -1702,13 +1705,15 @@ function SalidaForm() {
 
           {enviarHorometro ? (
             <>
-              {/* Input Horometro */}
+              {/*Div para Horometro */}
               <div className="flex-1">
                 <label className="block text-sm font-medium text-zinc-200 pt-2">
                   Horometro/km {enviarHorometro ? "(*)" : ""}
                 </label>
+                {/* Input Horometro */}
                 <input
                   type="number"
+                  step="0.01"
                   className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:border-green-500 transition ${
                     hasSubmitted && enviarHorometro && errores.horometro
                       ? "!border-red-500 focus:!ring-red-500"
@@ -1718,7 +1723,7 @@ function SalidaForm() {
                   onChange={(e) =>
                     setSalidaCombustible({
                       ...salidaCombustible,
-                      horometro: parseFloat(e.target.value),
+                      horometro: parseFloat(e.target.value) || 0,
                     })
                   }
                   min={0}

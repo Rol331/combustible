@@ -15,6 +15,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   DBStore,
   getCombustibles,
+  getContadorById,
   getTanqueosCombustibles,
   getUsuarios,
   initDB,
@@ -729,22 +730,60 @@ function IngresoForm() {
         ),
         cantidad_galones: ingresoCombustible.cantidad_galones,
         notas: ingresoCombustible.notas,
+        codigo: ingresoCombustible?.codigo || 0,
         codigo_ordenes_compra: ingresoCombustible.ordenes_compra,
         estado: "pendiente",
         data: ingresoCombustible,
       };
 
       const db = await initDB();
-      const transaction = db.transaction(DBStore.REPORTES_INGRESO, "readwrite");
-      const store = transaction.objectStore(DBStore.REPORTES_INGRESO);
+      // const transaction = db.transaction(DBStore.REPORTES_INGRESO, "readwrite");
+      // const store = transaction.objectStore(DBStore.REPORTES_INGRESO);
 
       if (isEditing && reporteIngresoId) {
-        // actualizar el informe
-
+        // Solo actualizar el informe existente
+        const transaction = db.transaction(
+          DBStore.REPORTES_INGRESO,
+          "readwrite"
+        );
+        const store = transaction.objectStore(DBStore.REPORTES_INGRESO);
         console.log("actualizando informe");
         await store.put(informeLocal);
       } else {
-        await store.add(informeLocal);
+        // Crear nuevo informe con contador
+        // Primero obtener el contador en una transacción separada
+        let code = 1;
+        let contador = await getContadorById("ingreso_combustible");
+        if (contador) {
+          code = contador.valor + 1;
+        }
+        // Luego usar una transacción para actualizar el contador y crear el informe
+        const transaction = db.transaction(
+          [DBStore.REPORTES_INGRESO, DBStore.CONTADORES],
+          "readwrite"
+        );
+        const reportesStore = transaction.objectStore(DBStore.REPORTES_INGRESO);
+        const contadoresStore = transaction.objectStore(DBStore.CONTADORES);
+
+        // Actualizar o crear el contador
+        if (contador) {
+          await contadoresStore.put({
+            id: "ingreso_combustible",
+            valor: code,
+          });
+        } else {
+          // Creando un nuevo contador
+          await contadoresStore.add({
+            id: "ingreso_combustible",
+            valor: code,
+          });
+        }
+
+        // Crear el informe
+        await reportesStore.add({
+          ...informeLocal,
+          codigo: code,
+        });
       }
 
       toast.success("Reporte guardado localmente");
@@ -884,6 +923,7 @@ function IngresoForm() {
 
       setIngresoCombustible({
         ...reporteIngreso.data,
+        codigo: reporteIngreso?.codigo || 0,
       });
 
       // Procesar documentos originales si existen
@@ -1029,13 +1069,36 @@ function IngresoForm() {
             </div>
             <div>
               <span className="text-xs font-semibold text-white">
-                Crear reporte de ingreso de combustible
+                {isEditing ? "Editar" : "Crear"} reporte de ingreso de
+                combustible
               </span>
             </div>
           </div>
-          <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
-            <HomeIcon className="w-4 h-4 text-gray-300" />
-          </Link>
+
+          <div className="flex items-center gap-3">
+            {isEditing && (
+              <>
+                {/* codigo de salida de combustible */}
+                <div className="bg-gradient-to-r from-gray-800 to-gray-900 px-3 py-1.5 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                    <span className="text-xs font-bold text-gray-200 tracking-wider">
+                      RI
+                      {String(ingresoCombustible?.codigo || "XXX").padStart(
+                        3,
+                        "0"
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Icono de home */}
+            <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
+              <HomeIcon className="w-4 h-4 text-gray-300" />
+            </Link>
+          </div>
         </div>
 
         <form

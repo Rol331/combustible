@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v20";
-const API_CACHE_NAME = "inacombustible-api-cache-v20";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v20";
+const CACHE_NAME = "inacombustible-cache-v21";
+const API_CACHE_NAME = "inacombustible-api-cache-v21";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v21";
 
 // URLs a cachear - usando las rutas reales que se ven en el navegador
 const urlsToCache = [

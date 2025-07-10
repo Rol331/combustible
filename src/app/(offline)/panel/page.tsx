@@ -339,7 +339,7 @@ export default function PanelPage() {
               <div className="bg-gray-900 border border-gray-700 rounded-lg p-2 shadow-sm hover:shadow-md transition-all duration-300">
                 <div className="flex items-center gap-2">
                   <div className="bg-gray-800 p-1.5 rounded-md">
-                    <ClipboardDocumentListIcon className="w-4 h-4 text-red-500" />
+                    <ClipboardDocumentListIcon className="w-4 h-4 text-emerald-500" />
                   </div>
                   <div>
                     <span className="text-xs font-semibold text-white">
@@ -356,7 +356,7 @@ export default function PanelPage() {
               <div className="bg-gray-900 border border-gray-700 rounded-lg p-2 shadow-sm hover:shadow-md transition-all duration-300">
                 <div className="flex items-center gap-2">
                   <div className="bg-gray-800 p-1.5 rounded-md">
-                    <ClipboardDocumentListIcon className="w-4 h-4 text-emerald-500" />
+                    <ClipboardDocumentListIcon className="w-4 h-4 text-red-500" />
                   </div>
                   <div>
                     <span className="text-xs font-semibold text-white">

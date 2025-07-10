@@ -21,6 +21,7 @@ import { useSincronizarIngreso } from "./useSincronizarIngreso";
 
 interface ReporteIngresoLocal {
   id: string;
+  codigo?: number;
   fecha: string;
   reportante: Usuario;
   combustible: Combustible;
@@ -51,7 +52,9 @@ export default function ListaIngresoPage() {
       const reportes = await getItems<ReporteIngresoLocal>(
         DBStore.REPORTES_INGRESO
       );
-      setReportesIngreso(reportes);
+      setReportesIngreso(
+        reportes.sort((a, b) => (b.codigo || 0) - (a.codigo || 0))
+      );
     } catch (error) {
       console.error("Error al cargar informes locales:", error);
       toast.error("Error al cargar los informes guardados");
@@ -310,13 +313,25 @@ export default function ListaIngresoPage() {
                 <div className="flex flex-col space-y-2">
                   <div className="flex justify-between items-start">
                     <div>
+                      {/* codigo de salida de combustible */}
+                      <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
+                        <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse mr-1.5"></div>
+                        <span className="text-xs font-bold text-gray-200 tracking-wider">
+                          RI
+                          {String(reporteIngreso.codigo || "XXX").padStart(
+                            3,
+                            "0"
+                          )}
+                        </span>
+                      </div>
+
                       <h3 className="text-xs font-medium text-white">
                         {reporteIngreso.reportante?.nombres}{" "}
                         {reporteIngreso.reportante?.apellidos}
                       </h3>
 
                       <p className="text-xs text-gray-400">
-                        {new Date(reporteIngreso.fecha).toLocaleDateString()}
+                        {new Date(reporteIngreso.fecha).toLocaleString()}
                       </p>
 
                       <p className="text-xs text-gray-400">

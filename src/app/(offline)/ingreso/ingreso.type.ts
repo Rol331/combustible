@@ -1,5 +1,6 @@
 export interface IngresoCombustibleInput {
   id?: string;
+  codigo?: number;
   user_id: string;
   reportante_id: string;
   combustible_id: string;

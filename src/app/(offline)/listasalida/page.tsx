@@ -326,11 +326,10 @@ export default function ListaSalidaPage() {
                       <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
                         <div className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse mr-1.5"></div>
                         <span className="text-xs font-bold text-gray-200 tracking-wider">
-                          RS
-                          {String(reporteSalida.codigo || "XXX").padStart(
-                            3,
-                            "0"
-                          )}
+                          {reporteSalida.codigo
+                            ? "RS" +
+                              String(reporteSalida.codigo).padStart(3, "0")
+                            : reporteSalida.id || "RSXXX"}
                         </span>
                       </div>
 

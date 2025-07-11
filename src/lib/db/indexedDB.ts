@@ -42,7 +42,7 @@ export enum DBStore {
 }
 
 const DB_NAME = "InaCombustibleDB";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 // Variables para control de estado
 let dbInstance: IDBDatabase | null = null;
@@ -263,6 +263,12 @@ export const saveItems = async <T>(
       throw new Error("La base de datos está cerrada");
     }
 
+    // Verificar si el store existe antes de intentar acceder a él
+    if (!db.objectStoreNames.contains(storeName)) {
+      console.warn(`Store ${storeName} no existe, no se pueden guardar items`);
+      return;
+    }
+
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(storeName, "readwrite");
       const store = transaction.objectStore(storeName);
@@ -317,38 +323,70 @@ export const saveItems = async <T>(
 };
 
 export const getItems = async <T>(storeName: DBStore): Promise<T[]> => {
-  const db = await initDB();
-  const transaction = db.transaction(storeName, "readonly");
-  const store = transaction.objectStore(storeName);
+  try {
+    const db = await initDB();
 
-  return new Promise((resolve, reject) => {
-    const request = store.getAll();
-    request.onsuccess = () => {
-      resolve(request.result);
-    };
-    request.onerror = () => {
-      reject(request.error);
-    };
-  });
+    // Verificar si el store existe antes de intentar acceder a él
+    if (!db.objectStoreNames.contains(storeName)) {
+      console.warn(`Store ${storeName} no existe, retornando array vacío`);
+      return [];
+    }
+
+    const transaction = db.transaction(storeName, "readonly");
+    const store = transaction.objectStore(storeName);
+
+    return new Promise((resolve, reject) => {
+      const request = store.getAll();
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        console.error(
+          `Error al obtener items del store ${storeName}:`,
+          request.error
+        );
+        reject(request.error);
+      };
+    });
+  } catch (error) {
+    console.error(`Error en getItems para ${storeName}:`, error);
+    return [];
+  }
 };
 
 export const getItemById = async <T>(
   storeName: DBStore,
   id: string
 ): Promise<T | undefined> => {
-  const db = await initDB();
-  const transaction = db.transaction(storeName, "readonly");
-  const store = transaction.objectStore(storeName);
+  try {
+    const db = await initDB();
 
-  return new Promise((resolve, reject) => {
-    const request = store.get(id);
-    request.onsuccess = () => {
-      resolve(request.result);
-    };
-    request.onerror = () => {
-      reject(request.error);
-    };
-  });
+    // Verificar si el store existe antes de intentar acceder a él
+    if (!db.objectStoreNames.contains(storeName)) {
+      console.warn(`Store ${storeName} no existe, retornando undefined`);
+      return undefined;
+    }
+
+    const transaction = db.transaction(storeName, "readonly");
+    const store = transaction.objectStore(storeName);
+
+    return new Promise((resolve, reject) => {
+      const request = store.get(id);
+      request.onsuccess = () => {
+        resolve(request.result);
+      };
+      request.onerror = () => {
+        console.error(
+          `Error al obtener item ${id} del store ${storeName}:`,
+          request.error
+        );
+        reject(request.error);
+      };
+    });
+  } catch (error) {
+    console.error(`Error en getItemById para ${storeName}:`, error);
+    return undefined;
+  }
 };
 
 // Funciones específicas para mantener compatibilidad con el código existente
@@ -384,7 +422,73 @@ export const getContadores = async (): Promise<Contador[]> => {
 export const getContadorById = async (
   id: string
 ): Promise<Contador | undefined> => {
-  return getItemById<Contador>(DBStore.CONTADORES, id);
+  try {
+    return await getItemById<Contador>(DBStore.CONTADORES, id);
+  } catch (error) {
+    console.warn(`Error al obtener contador ${id}:`, error);
+    return undefined;
+  }
+};
+
+// Función específica para manejar contadores de forma segura
+export const getContadorSeguro = async (
+  id: string,
+  valorPorDefecto: number = 0
+): Promise<number> => {
+  try {
+    const contador = await getContadorById(id);
+    return contador ? contador.valor : valorPorDefecto;
+  } catch (error) {
+    console.warn(
+      `Error al obtener contador ${id}, usando valor por defecto:`,
+      error
+    );
+    return valorPorDefecto;
+  }
+};
+
+// Función para incrementar contador de forma segura
+export const incrementarContadorSeguro = async (
+  id: string,
+  valorInicial: number = 1
+): Promise<number> => {
+  try {
+    const db = await initDB();
+
+    // Verificar si el store CONTADORES existe
+    if (!db.objectStoreNames.contains(DBStore.CONTADORES)) {
+      console.warn("Store CONTADORES no existe, usando valor por defecto");
+      return valorInicial;
+    }
+
+    const contador = await getContadorById(id);
+    const nuevoValor = contador ? contador.valor + 1 : valorInicial;
+
+    // Intentar actualizar el contador
+    try {
+      const transaction = db.transaction(DBStore.CONTADORES, "readwrite");
+      const store = transaction.objectStore(DBStore.CONTADORES);
+
+      if (contador) {
+        await store.put({ id, valor: nuevoValor });
+      } else {
+        await store.add({ id, valor: nuevoValor });
+      }
+    } catch (updateError) {
+      console.warn(
+        "Error al actualizar contador, pero continuando:",
+        updateError
+      );
+    }
+
+    return nuevoValor;
+  } catch (error) {
+    console.warn(
+      `Error al incrementar contador ${id}, usando valor por defecto:`,
+      error
+    );
+    return valorInicial;
+  }
 };
 
 export const getRoles = async (): Promise<Rol[]> => {

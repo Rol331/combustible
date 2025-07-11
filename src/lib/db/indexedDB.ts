@@ -67,6 +67,112 @@ export const checkDBStatus = async (): Promise<boolean> => {
   }
 };
 
+// Función para migrar datos de versión 1 a 2 preservando datos
+export const migrateDataFromV1ToV2 = async (): Promise<void> => {
+  try {
+    console.log("Iniciando migración de datos de versión 1 a 2...");
+
+    // 1. Abrir la base de datos versión 1 para leer datos
+    const oldDB = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 1);
+
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+
+    // 2. Extraer todos los datos existentes
+    const dataToMigrate: { [key: string]: any[] } = {};
+
+    const storesToMigrate = [
+      DBStore.USUARIOS,
+      DBStore.COMBUSTIBLES,
+      DBStore.EMPLEADOS,
+      DBStore.MAQUINARIAS,
+      DBStore.OBRAS,
+      DBStore.RECURSOS_ACTIVOS_FIJOS,
+      DBStore.REPORTES_INGRESO,
+      DBStore.REPORTES_SALIDA,
+      DBStore.TANQUEOS_COMBUSTIBLES,
+      DBStore.ROLES,
+      DBStore.CARGOS,
+      DBStore.USER_ROLES,
+      DBStore.ACCESOS_BY_ROL,
+    ];
+
+    for (const storeName of storesToMigrate) {
+      if (oldDB.objectStoreNames.contains(storeName)) {
+        try {
+          const transaction = oldDB.transaction(storeName, "readonly");
+          const store = transaction.objectStore(storeName);
+          const data = await new Promise<any[]>((resolve, reject) => {
+            const request = store.getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+          dataToMigrate[storeName] = data;
+          console.log(`Migrando ${data.length} items de ${storeName}`);
+        } catch (error) {
+          console.warn(`Error al migrar ${storeName}:`, error);
+          dataToMigrate[storeName] = [];
+        }
+      }
+    }
+
+    // 3. Cerrar la base de datos antigua
+    oldDB.close();
+
+    // 4. Eliminar la base de datos antigua
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(DB_NAME);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+
+    // 5. Crear la nueva base de datos versión 2
+    const newDB = await initDB();
+
+    // 6. Restaurar todos los datos en la nueva estructura
+    for (const [storeName, data] of Object.entries(dataToMigrate)) {
+      if (data.length > 0 && newDB.objectStoreNames.contains(storeName)) {
+        try {
+          const transaction = newDB.transaction(storeName, "readwrite");
+          const store = transaction.objectStore(storeName);
+
+          for (const item of data) {
+            await new Promise<void>((resolve, reject) => {
+              const request = store.add(item);
+              request.onsuccess = () => resolve();
+              request.onerror = () => reject(request.error);
+            });
+          }
+          console.log(`Restaurados ${data.length} items en ${storeName}`);
+        } catch (error) {
+          console.warn(`Error al restaurar ${storeName}:`, error);
+        }
+      }
+    }
+
+    console.log("Migración completada exitosamente");
+  } catch (error) {
+    console.error("Error en migración de datos:", error);
+    throw error;
+  }
+};
+
+// Función para manejar errores de versión automáticamente
+export const handleVersionError = async (): Promise<void> => {
+  try {
+    console.warn("Detectado error de versión, iniciando migración de datos...");
+    await migrateDataFromV1ToV2();
+    console.log("Migración de datos completada correctamente");
+  } catch (error) {
+    console.error("Error en migración de datos:", error);
+    // Si la migración falla, usar el método de fuerza bruta
+    console.warn("Usando método de actualización forzada...");
+    await forceDBUpdate();
+  }
+};
+
 // Mejorar la función de actualización forzada
 export const forceDBUpdate = async (): Promise<void> => {
   try {
@@ -97,6 +203,19 @@ export const forceDBUpdate = async (): Promise<void> => {
   }
 };
 
+// Función para migrar datos de versión 1 a 2
+const migrateFromV1ToV2 = async (db: IDBDatabase): Promise<void> => {
+  console.log("Migrando datos de versión 1 a 2...");
+
+  // Crear store CONTADORES si no existe
+  if (!db.objectStoreNames.contains(DBStore.CONTADORES)) {
+    console.log("Creando store CONTADORES...");
+    db.createObjectStore(DBStore.CONTADORES, { keyPath: "id" });
+  }
+
+  console.log("Migración completada");
+};
+
 // Función para manejar errores específicos de IndexedDB
 const handleDBError = (error: DOMException | null) => {
   if (!error) return;
@@ -109,7 +228,9 @@ const handleDBError = (error: DOMException | null) => {
       console.error("Se ha excedido la cuota de almacenamiento");
       break;
     case "VersionError":
-      console.error("Error de versión de la base de datos");
+      console.error(
+        "Error de versión de la base de datos - intentando migración automática"
+      );
       break;
     case "InvalidStateError":
       console.error("La base de datos está en un estado inválido");
@@ -158,6 +279,29 @@ export const initDB = async (): Promise<IDBDatabase> => {
       const error = (event.target as IDBOpenDBRequest).error;
       handleDBError(error);
 
+      // Si es un error de versión, intentar migración automática
+      if (error?.name === "VersionError") {
+        console.warn(
+          "Detectado error de versión, intentando migración automática..."
+        );
+        handleVersionError()
+          .then(() => {
+            // Reintentar después de la migración
+            initPromise = null;
+            isInitialized = false;
+            retryCount = 0;
+            initDB().then(resolve).catch(reject);
+          })
+          .catch((migrationError) => {
+            console.error("Error en migración automática:", migrationError);
+            retryCount = 0;
+            initPromise = null;
+            isInitialized = false;
+            reject(migrationError);
+          });
+        return;
+      }
+
       if (retryCount < MAX_RETRIES) {
         retryCount++;
         setTimeout(() => {
@@ -196,8 +340,17 @@ export const initDB = async (): Promise<IDBDatabase> => {
 
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result;
+      const oldVersion = event.oldVersion;
+      const newVersion = event.newVersion;
 
-      // Crear stores si no existen
+      console.log(`Migrando de versión ${oldVersion} a ${newVersion}`);
+
+      // Migración específica de versión 1 a 2
+      if (oldVersion < 2) {
+        migrateFromV1ToV2(db);
+      }
+
+      // Crear stores si no existen (para cualquier versión)
       if (!db.objectStoreNames.contains(DBStore.MAQUINARIAS)) {
         db.createObjectStore(DBStore.MAQUINARIAS, { keyPath: "id" });
       }

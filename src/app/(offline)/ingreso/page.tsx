@@ -19,6 +19,7 @@ import {
   getTanqueosCombustibles,
   getUsuarios,
   initDB,
+  incrementarContadorSeguro,
 } from "@/lib/db/indexedDB";
 import { Combustible } from "@/types/combustible.types";
 import { toast } from "react-hot-toast";
@@ -737,8 +738,6 @@ function IngresoForm() {
       };
 
       const db = await initDB();
-      // const transaction = db.transaction(DBStore.REPORTES_INGRESO, "readwrite");
-      // const store = transaction.objectStore(DBStore.REPORTES_INGRESO);
 
       if (isEditing && reporteIngresoId) {
         // Solo actualizar el informe existente
@@ -750,36 +749,16 @@ function IngresoForm() {
         console.log("actualizando informe");
         await store.put(informeLocal);
       } else {
-        // Crear nuevo informe con contador
-        // Primero obtener el contador en una transacción separada
-        let code = 1;
-        let contador = await getContadorById("ingreso_combustible");
-        if (contador) {
-          code = contador.valor + 1;
-        }
-        // Luego usar una transacción para actualizar el contador y crear el informe
+        // Crear nuevo informe con contador seguro
+        const code = await incrementarContadorSeguro("ingreso_combustible", 1);
+
+        // Crear el informe
         const transaction = db.transaction(
-          [DBStore.REPORTES_INGRESO, DBStore.CONTADORES],
+          DBStore.REPORTES_INGRESO,
           "readwrite"
         );
         const reportesStore = transaction.objectStore(DBStore.REPORTES_INGRESO);
-        const contadoresStore = transaction.objectStore(DBStore.CONTADORES);
 
-        // Actualizar o crear el contador
-        if (contador) {
-          await contadoresStore.put({
-            id: "ingreso_combustible",
-            valor: code,
-          });
-        } else {
-          // Creando un nuevo contador
-          await contadoresStore.add({
-            id: "ingreso_combustible",
-            valor: code,
-          });
-        }
-
-        // Crear el informe
         await reportesStore.add({
           ...informeLocal,
           codigo: code,
@@ -789,7 +768,10 @@ function IngresoForm() {
       toast.success("Reporte guardado localmente");
       router.push("/listaingreso");
     } catch (error) {
-      console.log(error);
+      console.error("Error al guardar el reporte:", error);
+      toast.error(
+        "Error al guardar el reporte. Por favor, intente nuevamente."
+      );
     }
   };
 
@@ -924,6 +906,7 @@ function IngresoForm() {
       setIngresoCombustible({
         ...reporteIngreso.data,
         codigo: reporteIngreso?.codigo || 0,
+        id: reporteIngreso?.id || "",
       });
 
       // Procesar documentos originales si existen
@@ -1083,11 +1066,10 @@ function IngresoForm() {
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
                     <span className="text-xs font-bold text-gray-200 tracking-wider">
-                      RI
-                      {String(ingresoCombustible?.codigo || "XXX").padStart(
-                        3,
-                        "0"
-                      )}
+                      {ingresoCombustible?.codigo
+                        ? "RI" +
+                          String(ingresoCombustible?.codigo).padStart(3, "0")
+                        : ingresoCombustible?.id || "RIXXX"}
                     </span>
                   </div>
                 </div>
@@ -1099,6 +1081,15 @@ function IngresoForm() {
               <HomeIcon className="w-4 h-4 text-gray-300" />
             </Link>
           </div>
+
+          {/* div para mostrar el id del informe */}
+          {/* <div className="flex items-center gap-3">
+            {isEditing && !ingresoCombustible.codigo && (
+              <span className="text-xs font-bold text-gray-200 tracking-wider">
+                {ingresoCombustible?.id}
+              </span>
+            )}
+          </div> */}
         </div>
 
         <form

@@ -22,6 +22,7 @@ import {
   getTanqueosCombustibles,
   getUsuarios,
   initDB,
+  incrementarContadorSeguro,
 } from "@/lib/db/indexedDB";
 import { Combustible } from "@/types/combustible.types";
 import { TanqueoCombustible } from "@/types/tanqueoCombustible.types";
@@ -820,47 +821,29 @@ function SalidaForm() {
         console.log("actualizando informe");
         await store.put(informeLocal);
       } else {
-        // Crear nuevo informe con contador
-        // Primero obtener el contador en una transacción separada
-        let code = 1;
-        let contador = await getContadorById("salida_combustible");
-        if (contador) {
-          code = contador.valor + 1;
-        }
-        // Luego usar una transacción para actualizar el contador y crear el informe
+        // Crear nuevo informe con contador seguro
+        const code = await incrementarContadorSeguro("salida_combustible", 1);
+
+        // Crear el informe
         const transaction = db.transaction(
-          [DBStore.REPORTES_SALIDA, DBStore.CONTADORES],
+          DBStore.REPORTES_SALIDA,
           "readwrite"
         );
         const reportesStore = transaction.objectStore(DBStore.REPORTES_SALIDA);
-        const contadoresStore = transaction.objectStore(DBStore.CONTADORES);
 
-        // Actualizar o crear el contador
-        if (contador) {
-          await contadoresStore.put({
-            id: "salida_combustible",
-            valor: code,
-          });
-        } else {
-          // Creando un nuevo contador
-          await contadoresStore.add({
-            id: "salida_combustible",
-            valor: code,
-          });
-        }
-
-        // Crear el informe
         await reportesStore.add({
           ...informeLocal,
           codigo: code,
         });
       }
 
-      // alert("Formulario enviado correctamente");
+      toast.success("Reporte guardado localmente");
       router.push("/listasalida");
     } catch (error: any) {
-      console.log(error);
-      console.log(error.message);
+      console.error("Error al guardar el reporte:", error);
+      toast.error(
+        "Error al guardar el reporte. Por favor, intente nuevamente."
+      );
     }
   };
 
@@ -975,6 +958,7 @@ function SalidaForm() {
       setSalidaCombustible({
         ...reporteSalida.data,
         codigo: reporteSalida?.codigo || 0,
+        id: reporteSalida?.id || "",
       });
 
       // Procesar imágenes de incidentes originales si existen
@@ -1141,11 +1125,10 @@ function SalidaForm() {
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
                   <span className="text-xs font-bold text-gray-200 tracking-wider">
-                    RS
-                    {String(salidaCombustible?.codigo || "XXX").padStart(
-                      3,
-                      "0"
-                    )}
+                    {salidaCombustible?.codigo
+                      ? "RS" +
+                        String(salidaCombustible?.codigo).padStart(3, "0")
+                      : salidaCombustible?.id || "RSXXX"}
                   </span>
                 </div>
               </div>

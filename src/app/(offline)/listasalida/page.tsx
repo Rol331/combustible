@@ -21,6 +21,7 @@ import { useSincronizarSalida } from "./useSincronizarSalida";
 
 interface ReporteSalidaLocal {
   id: string;
+  codigo?: number;
   fecha: string;
   reportante: Usuario;
   combustible: Combustible;
@@ -52,7 +53,10 @@ export default function ListaSalidaPage() {
       const reportes = await getItems<ReporteSalidaLocal>(
         DBStore.REPORTES_SALIDA
       );
-      setReportesSalida(reportes);
+
+      setReportesSalida(
+        reportes.sort((a, b) => (b.codigo || 0) - (a.codigo || 0))
+      );
     } catch (error) {
       console.error("Error al cargar informes locales:", error);
       toast.error("Error al cargar los informes guardados");
@@ -318,6 +322,18 @@ export default function ListaSalidaPage() {
                 <div className="flex flex-col space-y-2">
                   <div className="flex justify-between items-start">
                     <div>
+                      {/* codigo de salida de combustible */}
+                      <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
+                        <div className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse mr-1.5"></div>
+                        <span className="text-xs font-bold text-gray-200 tracking-wider">
+                          RS
+                          {String(reporteSalida.codigo || "XXX").padStart(
+                            3,
+                            "0"
+                          )}
+                        </span>
+                      </div>
+
                       <h3 className="text-xs font-medium text-white">
                         {reporteSalida?.equipo
                           ? reporteSalida.equipo.nombre
@@ -330,7 +346,7 @@ export default function ListaSalidaPage() {
                       </p>
 
                       <p className="text-xs text-gray-400">
-                        {new Date(reporteSalida.fecha).toLocaleDateString()}
+                        {new Date(reporteSalida.fecha).toLocaleString()}
                       </p>
 
                       <p className="text-xs text-gray-400">

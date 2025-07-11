@@ -5,6 +5,7 @@ import { z } from "zod";
 
 export interface SalidaCombustibleInput {
   id?: string;
+  codigo?: number;
   user_id: string;
   reportante_id: string;
   combustible_id: string;

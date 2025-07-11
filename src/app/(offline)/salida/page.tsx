@@ -14,6 +14,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   DBStore,
   getCombustibles,
+  getContadorById,
   getEmpleados,
   getMaquinarias,
   getObras,
@@ -76,6 +77,7 @@ function SalidaForm() {
       nombre_equipo_nuevo: "",
       imagenes_sustento: [],
       foto_equipo: "",
+      codigo: 0,
     });
 
   const [fotosSustento, setFotosSustento] = useState<File[]>([]);
@@ -787,6 +789,7 @@ function SalidaForm() {
             : crypto.randomUUID()
           : crypto.randomUUID(),
         fecha: new Date().toISOString(),
+        codigo: salidaCombustible?.codigo || 0,
         reportante: usuarios.find(
           (u) => u.id === salidaCombustible.reportante_id
         ),
@@ -804,22 +807,60 @@ function SalidaForm() {
         data: salidaCombustible,
       };
 
+      // Usar una sola transacción para ambas operaciones
       const db = await initDB();
-      const transaction = db.transaction(DBStore.REPORTES_SALIDA, "readwrite");
-      const store = transaction.objectStore(DBStore.REPORTES_SALIDA);
 
       if (isEditing && reporteSalidaId) {
-        // actualizar el informe
+        // Solo actualizar el informe existente
+        const transaction = db.transaction(
+          DBStore.REPORTES_SALIDA,
+          "readwrite"
+        );
+        const store = transaction.objectStore(DBStore.REPORTES_SALIDA);
         console.log("actualizando informe");
         await store.put(informeLocal);
       } else {
-        await store.add(informeLocal);
+        // Crear nuevo informe con contador
+        // Primero obtener el contador en una transacción separada
+        let code = 1;
+        let contador = await getContadorById("salida_combustible");
+        if (contador) {
+          code = contador.valor + 1;
+        }
+        // Luego usar una transacción para actualizar el contador y crear el informe
+        const transaction = db.transaction(
+          [DBStore.REPORTES_SALIDA, DBStore.CONTADORES],
+          "readwrite"
+        );
+        const reportesStore = transaction.objectStore(DBStore.REPORTES_SALIDA);
+        const contadoresStore = transaction.objectStore(DBStore.CONTADORES);
+
+        // Actualizar o crear el contador
+        if (contador) {
+          await contadoresStore.put({
+            id: "salida_combustible",
+            valor: code,
+          });
+        } else {
+          // Creando un nuevo contador
+          await contadoresStore.add({
+            id: "salida_combustible",
+            valor: code,
+          });
+        }
+
+        // Crear el informe
+        await reportesStore.add({
+          ...informeLocal,
+          codigo: code,
+        });
       }
 
       // alert("Formulario enviado correctamente");
       router.push("/listasalida");
-    } catch (error) {
+    } catch (error: any) {
       console.log(error);
+      console.log(error.message);
     }
   };
 
@@ -933,6 +974,7 @@ function SalidaForm() {
 
       setSalidaCombustible({
         ...reporteSalida.data,
+        codigo: reporteSalida?.codigo || 0,
       });
 
       // Procesar imágenes de incidentes originales si existen
@@ -1087,13 +1129,34 @@ function SalidaForm() {
           </div>
           <div>
             <span className="text-xs font-semibold text-white">
-              Crear reporte de salida de combustible
+              {isEditing ? "Editar" : "Crear"} reporte de salida de combustible
             </span>
           </div>
         </div>
-        <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
-          <HomeIcon className="w-4 h-4 text-gray-300" />
-        </Link>
+        <div className="flex items-center gap-3">
+          {isEditing && (
+            <>
+              {/* codigo de salida de combustible */}
+              <div className="bg-gradient-to-r from-gray-800 to-gray-900 px-3 py-1.5 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                  <span className="text-xs font-bold text-gray-200 tracking-wider">
+                    RS
+                    {String(salidaCombustible?.codigo || "XXX").padStart(
+                      3,
+                      "0"
+                    )}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Icono de home */}
+          <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
+            <HomeIcon className="w-4 h-4 text-gray-300" />
+          </Link>
+        </div>
       </div>
 
       <form

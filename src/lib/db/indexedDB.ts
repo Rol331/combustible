@@ -9,6 +9,7 @@ import { Acceso } from "@/services/rolService";
 import { Combustible } from "@/types/combustible.types";
 import { TanqueoCombustible } from "@/types/tanqueoCombustible.types";
 import { RecursoActivoFijo } from "@/types/recursoActivoFijo.types";
+import { Contador } from "@/types/contadores.types";
 
 interface Unidad {
   id: string;
@@ -37,6 +38,7 @@ export enum DBStore {
   RECURSOS_ACTIVOS_FIJOS = "recursosActivosFijos",
   REPORTES_INGRESO = "reportesIngreso",
   REPORTES_SALIDA = "reportesSalida",
+  CONTADORES = "contadores",
 }
 
 const DB_NAME = "InaCombustibleDB";
@@ -208,51 +210,22 @@ export const initDB = async (): Promise<IDBDatabase> => {
       if (!db.objectStoreNames.contains(DBStore.CARGOS)) {
         db.createObjectStore(DBStore.CARGOS, { keyPath: "id" });
       }
-      if (!db.objectStoreNames.contains(DBStore.TIPO_MAQUINARIAS)) {
-        db.createObjectStore(DBStore.TIPO_MAQUINARIAS, { keyPath: "id" });
-      }
-      if (!db.objectStoreNames.contains(DBStore.TIPO_COMBUSTIBLES)) {
-        db.createObjectStore(DBStore.TIPO_COMBUSTIBLES, { keyPath: "id" });
-      }
+
       if (!db.objectStoreNames.contains(DBStore.OBRAS)) {
         db.createObjectStore(DBStore.OBRAS, { keyPath: "id" });
       }
-      if (!db.objectStoreNames.contains(DBStore.REPORTE_TIPOS)) {
-        db.createObjectStore(DBStore.REPORTE_TIPOS, { keyPath: "id" });
-      }
-      if (!db.objectStoreNames.contains(DBStore.SISTEMA_MAQUINARIAS)) {
-        db.createObjectStore(DBStore.SISTEMA_MAQUINARIAS, { keyPath: "id" });
-      }
-      if (!db.objectStoreNames.contains(DBStore.RECURSOS)) {
-        db.createObjectStore(DBStore.RECURSOS, { keyPath: "id" });
-      }
+
       if (!db.objectStoreNames.contains(DBStore.USUARIOS)) {
         db.createObjectStore(DBStore.USUARIOS, { keyPath: "id" });
       }
-      if (!db.objectStoreNames.contains(DBStore.TIPOS)) {
-        db.createObjectStore(DBStore.TIPOS, { keyPath: "id" });
-      }
+
       if (!db.objectStoreNames.contains(DBStore.USER_ROLES)) {
         db.createObjectStore(DBStore.USER_ROLES, { keyPath: "id" });
       }
       if (!db.objectStoreNames.contains(DBStore.ACCESOS_BY_ROL)) {
         db.createObjectStore(DBStore.ACCESOS_BY_ROL, { keyPath: "rol_id" });
       }
-      if (!db.objectStoreNames.contains(DBStore.UNIDADES)) {
-        db.createObjectStore(DBStore.UNIDADES, { keyPath: "id" });
-      }
-      if (!db.objectStoreNames.contains(DBStore.TIPO_RECURSOS)) {
-        db.createObjectStore(DBStore.TIPO_RECURSOS, { keyPath: "id" });
-      }
-      if (!db.objectStoreNames.contains(DBStore.REPORTES)) {
-        db.createObjectStore(DBStore.REPORTES, { keyPath: "id" });
-      }
-      if (!db.objectStoreNames.contains(DBStore.REPORTES_PREDICTIVOS)) {
-        db.createObjectStore(DBStore.REPORTES_PREDICTIVOS, { keyPath: "id" });
-      }
-      if (!db.objectStoreNames.contains(DBStore.INFORME)) {
-        db.createObjectStore(DBStore.INFORME, { keyPath: "id" });
-      }
+
       if (!db.objectStoreNames.contains(DBStore.COMBUSTIBLES)) {
         db.createObjectStore(DBStore.COMBUSTIBLES, { keyPath: "id" });
       }
@@ -268,6 +241,9 @@ export const initDB = async (): Promise<IDBDatabase> => {
       }
       if (!db.objectStoreNames.contains(DBStore.REPORTES_SALIDA)) {
         db.createObjectStore(DBStore.REPORTES_SALIDA, { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains(DBStore.CONTADORES)) {
+        db.createObjectStore(DBStore.CONTADORES, { keyPath: "id" });
       }
     };
   });
@@ -395,6 +371,20 @@ export const getMaquinariaById = async (
 // Funciones específicas para roles
 export const saveRoles = async (roles: Rol[]): Promise<void> => {
   return saveItems<Rol>(DBStore.ROLES, roles);
+};
+
+export const saveContadores = async (contadores: Contador[]): Promise<void> => {
+  return saveItems<Contador>(DBStore.CONTADORES, contadores);
+};
+
+export const getContadores = async (): Promise<Contador[]> => {
+  return getItems<Contador>(DBStore.CONTADORES);
+};
+
+export const getContadorById = async (
+  id: string
+): Promise<Contador | undefined> => {
+  return getItemById<Contador>(DBStore.CONTADORES, id);
 };
 
 export const getRoles = async (): Promise<Rol[]> => {

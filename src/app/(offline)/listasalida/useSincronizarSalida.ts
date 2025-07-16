@@ -11,7 +11,6 @@ const CREATE_REPORTE_SALIDA_COMBUSTIBLE = `
     $notas: String
     $foto_equipo: Upload
     $imagenes: [Upload!]
-    $fecha_creacion: Date!
     $horometro: Float
     $responsable_id: String!
     $personal_id: String!
@@ -22,6 +21,8 @@ const CREATE_REPORTE_SALIDA_COMBUSTIBLE = `
     $obra_id: String!
     $nombre_equipo_nuevo: String
     $imagenes_sustento: [Upload!]!
+    $fecha_inicio: Date!
+    $fecha_fin: Date!
   ) {
     addSalidaCombustible(
       user_id: $user_id
@@ -31,7 +32,8 @@ const CREATE_REPORTE_SALIDA_COMBUSTIBLE = `
       notas: $notas
       foto_equipo: $foto_equipo
       imagenes: $imagenes
-      fecha_creacion: $fecha_creacion
+      fecha_inicio: $fecha_inicio
+      fecha_fin: $fecha_fin
       horometro: $horometro
       responsable_id: $responsable_id
       personal_id: $personal_id
@@ -86,24 +88,12 @@ const validarInformeSalida = (reporteSalida: SalidaCombustibleInput) => {
       throw new Error("La cantidad de galones es requerida");
     }
 
-    // if (!reporteSalida.horometro) {
-    //   throw new Error("El horómetro es requerido");
-    // }
-
     if (
       !reporteSalida.imagenes_sustento ||
       reporteSalida.imagenes_sustento.length === 0
     ) {
       throw new Error("El sustento es requerido");
     }
-
-    // if (!reporteSalida.notas) {
-    //   throw new Error("La nota es requerida");
-    // }
-
-    // if (!reporteSalida.imagenes || reporteSalida.imagenes.length === 0) {
-    //   throw new Error("Debe incluir al menos una imagen de incidente adjunta");
-    // }
   } catch (error: any) {
     throw new Error(error.message);
   }

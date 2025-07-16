@@ -11,7 +11,8 @@ const CREATE_REPORTE_INGRESO_COMBUSTIBLE = `
     $cantidad_galones: Float!
     $documentos: [Upload]
     $imagenes: [Upload]!
-    $fecha_creacion: String!
+    $fecha_inicio: Date!
+    $fecha_fin: Date!
     $notas: String
     $tipo_guia_remision: TipoGuiaRemisionIC
     $guia_remision: Upload
@@ -25,7 +26,8 @@ const CREATE_REPORTE_INGRESO_COMBUSTIBLE = `
       cantidad_galones: $cantidad_galones
       documentos: $documentos
       imagenes: $imagenes
-      fecha_creacion: $fecha_creacion
+      fecha_inicio: $fecha_inicio
+      fecha_fin: $fecha_fin
       notas: $notas
       tipo_guia_remision: $tipo_guia_remision
       guia_remision: $guia_remision
@@ -46,12 +48,6 @@ const validarInformeIngreso = (reporteIngreso: IngresoCombustibleInput) => {
       throw new Error("La cantidad de galones es requerida");
     }
 
-    // La guía de remisión es opcional, no se valida aquí
-
-    // if (!reporteIngreso.notas) {
-    //   throw new Error("La nota es requerida");
-    // }
-
     if (!reporteIngreso.reportante_id) {
       throw new Error("El reportante es requerido");
     }
@@ -60,24 +56,9 @@ const validarInformeIngreso = (reporteIngreso: IngresoCombustibleInput) => {
       throw new Error("El tanque es requerido");
     }
 
-    // // El tipo de guía de remisión es requerido solo si hay guía de remisión
-    // if (reporteIngreso.guia_remision && !reporteIngreso.tipo_guia_remision) {
-    //   throw new Error(
-    //     "El tipo de guía de remisión es requerido cuando se incluye una guía de remisión"
-    //   );
-    // }
-
     if (!reporteIngreso.user_id) {
       throw new Error("El usuario es requerido");
     }
-
-    if (!reporteIngreso.fecha_creacion) {
-      throw new Error("La fecha es requerida");
-    }
-
-    // if (!reporteIngreso.documentos || reporteIngreso.documentos.length === 0) {
-    //   throw new Error("Debe incluir al menos un documento adjunto");
-    // }
 
     if (!reporteIngreso.imagenes || reporteIngreso.imagenes.length === 0) {
       throw new Error("Debe incluir al menos una imagen adjunta");
@@ -139,6 +120,8 @@ export const useSincronizarIngreso = () => {
   const createReporteIngresoCombustible = async (
     reporteIngreso: IngresoCombustibleInput
   ) => {
+    console.log({ reporteIngreso });
+
     try {
       const token = getCookie("auth_token");
       if (!token) {

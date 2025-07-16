@@ -9,10 +9,15 @@ import {
   FireIcon,
   PowerIcon,
   ArrowPathIcon,
+  CubeIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { getReportesIngreso, getReportesSalida } from "@/lib/db/indexedDB";
+import {
+  getReportesIngreso,
+  getReportesKimbo,
+  getReportesSalida,
+} from "@/lib/db/indexedDB";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { SyncButton } from "@/components/common/SyncButton";
@@ -30,6 +35,7 @@ interface User {
 interface Counters {
   reportesIngreso: number;
   reportesSalida: number;
+  reportesKimbo: number;
 }
 
 export default function PanelPage() {
@@ -37,6 +43,7 @@ export default function PanelPage() {
   const [counters, setCounters] = useState<Counters>({
     reportesIngreso: 0,
     reportesSalida: 0,
+    reportesKimbo: 0,
   });
   const [loadingUser, setLoadingUser] = useState(true);
   const router = useRouter();
@@ -57,14 +64,17 @@ export default function PanelPage() {
   useEffect(() => {
     const loadCounters = async () => {
       try {
-        const [reportesIngreso, reportesSalida] = await Promise.all([
-          getReportesIngreso(),
-          getReportesSalida(),
-        ]);
+        const [reportesIngreso, reportesSalida, reportesKimbo] =
+          await Promise.all([
+            getReportesIngreso(),
+            getReportesSalida(),
+            getReportesKimbo(),
+          ]);
 
         setCounters({
           reportesIngreso: reportesIngreso.length,
           reportesSalida: reportesSalida.length,
+          reportesKimbo: reportesKimbo.length,
         });
       } catch (error) {
         console.error("Error al cargar los contadores:", error);
@@ -325,6 +335,21 @@ export default function PanelPage() {
                 </div>
               </div>
             </Link>
+            <Link href="/kimbo">
+              <div className="bg-gray-900 border border-gray-700 rounded-lg p-2 shadow-sm hover:shadow-md transition-all duration-300">
+                <div className="flex items-center gap-2">
+                  <div className="bg-gray-800 p-1.5 rounded-md">
+                    <CubeIcon className="h-5 w-5 text-blue-500" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-semibold text-white">
+                      R. Kimbo
+                    </span>
+                    <p className="text-xs text-gray-400">Crear nuevo</p>
+                  </div>
+                </div>
+              </div>
+            </Link>
           </div>
         </div>
 
@@ -364,6 +389,24 @@ export default function PanelPage() {
                     </span>
                     <p className="text-xs text-gray-400">
                       {counters.reportesSalida} almacenados
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </Link>
+
+            <Link href="/listakimbo">
+              <div className="bg-gray-900 border border-gray-700 rounded-lg p-2 shadow-sm hover:shadow-md transition-all duration-300">
+                <div className="flex items-center gap-2">
+                  <div className="bg-gray-800 p-1.5 rounded-md">
+                    <ClipboardDocumentListIcon className="w-4 h-4 text-blue-500" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-semibold text-white">
+                      R. Kimbo
+                    </span>
+                    <p className="text-xs text-gray-400">
+                      {counters.reportesKimbo} almacenados
                     </p>
                   </div>
                 </div>

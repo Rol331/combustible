@@ -141,6 +141,7 @@ export async function loadInitialData() {
       DBStore.TANQUEOS_COMBUSTIBLES,
       DBStore.RECURSOS_ACTIVOS_FIJOS,
       DBStore.CONTADORES,
+      DBStore.REPORTES_KIMBO,
     ];
 
     const existingStores = Array.from(db.objectStoreNames);

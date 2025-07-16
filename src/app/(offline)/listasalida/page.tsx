@@ -7,6 +7,7 @@ import {
   HomeIcon,
   TrashIcon,
   PencilIcon,
+  ClipboardDocumentListIcon,
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import Button from "@/components/ui/button";
@@ -23,6 +24,8 @@ interface ReporteSalidaLocal {
   id: string;
   codigo?: number;
   fecha: string;
+  fecha_inicio?: string;
+  fecha_fin?: string;
   reportante: Usuario;
   combustible: Combustible;
   cantidad_galones: number;
@@ -231,7 +234,12 @@ export default function ListaSalidaPage() {
         cantidad_galones: reporteSalida.data.cantidad_galones,
         notas: reporteSalida.data.notas,
         imagenes: imagenes,
-        fecha_creacion: new Date(reporteSalida.fecha).toISOString(),
+        fecha_inicio: new Date(
+          reporteSalida?.fecha_inicio || reporteSalida.fecha
+        ).toISOString(),
+        fecha_fin: new Date(
+          reporteSalida?.fecha_fin || reporteSalida.fecha
+        ).toISOString(),
         horometro: reporteSalida.data?.horometro || null,
         responsable_id: reporteSalida.data.responsable_id,
         personal_id: reporteSalida.data.personal_id,
@@ -291,7 +299,7 @@ export default function ListaSalidaPage() {
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-1">
             <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
-              IC
+              <ClipboardDocumentListIcon className="w-4 h-4" />
             </div>
             <div>
               <span className="text-xs font-semibold text-white">

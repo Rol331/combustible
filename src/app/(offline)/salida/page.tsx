@@ -9,6 +9,7 @@ import {
   TrashIcon,
   DocumentIcon,
   HomeIcon,
+  FireIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -80,6 +81,8 @@ function SalidaForm() {
       foto_equipo: "",
       codigo: 0,
     });
+
+  const [fechaCreacion, setFechaCreacion] = useState<string>("");
 
   const [fotosSustento, setFotosSustento] = useState<File[]>([]);
   const [fotosSustentoOriginales, setFotosSustentoOriginales] = useState<
@@ -790,6 +793,8 @@ function SalidaForm() {
             : crypto.randomUUID()
           : crypto.randomUUID(),
         fecha: new Date().toISOString(),
+        fecha_inicio: fechaCreacion || new Date().toISOString(),
+        fecha_fin: new Date().toISOString(),
         codigo: salidaCombustible?.codigo || 0,
         reportante: usuarios.find(
           (u) => u.id === salidaCombustible.reportante_id
@@ -961,6 +966,10 @@ function SalidaForm() {
         id: reporteSalida?.id || "",
       });
 
+      setFechaCreacion(
+        reporteSalida?.fecha_inicio || reporteSalida?.fecha || ""
+      );
+
       // Procesar imágenes de incidentes originales si existen
       if (
         reporteSalida.data.imagenes &&
@@ -1109,7 +1118,7 @@ function SalidaForm() {
       <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300 w-full max-w-xl mb-4">
         <div className="flex items-center gap-1">
           <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
-            IC
+            <FireIcon className="h-5 w-5" />
           </div>
           <div>
             <span className="text-xs font-semibold text-white">

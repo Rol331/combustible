@@ -7,6 +7,7 @@ import {
   HomeIcon,
   TrashIcon,
   PencilIcon,
+  ClipboardDocumentListIcon,
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import Button from "@/components/ui/button";
@@ -23,6 +24,8 @@ interface ReporteIngresoLocal {
   id: string;
   codigo?: number;
   fecha: string;
+  fecha_inicio?: string;
+  fecha_fin?: string;
   reportante: Usuario;
   combustible: Combustible;
   cantidad_galones: number;
@@ -89,14 +92,6 @@ export default function ListaIngresoPage() {
         throw new Error("La cantidad de galones es requerida");
       }
 
-      // if (!reporteIngreso.data.guia_remision) {
-      //   throw new Error("La guía de remisión es requerida");
-      // }
-
-      // if (!reporteIngreso.data.notas) {
-      //   throw new Error("La nota es requerida");
-      // }
-
       if (!reporteIngreso.data.reportante_id) {
         throw new Error("El reportante es requerido");
       }
@@ -105,10 +100,6 @@ export default function ListaIngresoPage() {
         throw new Error("El tanque es requerido");
       }
 
-      // if (!reporteIngreso.data.tipo_guia_remision) {
-      //   throw new Error("El tipo de guía de remisión es requerido");
-      // }
-
       if (!reporteIngreso.data.user_id) {
         throw new Error("El usuario es requerido");
       }
@@ -116,13 +107,6 @@ export default function ListaIngresoPage() {
       if (!reporteIngreso.fecha) {
         throw new Error("La fecha es requerida");
       }
-
-      // if (
-      //   !reporteIngreso.data.documentos ||
-      //   reporteIngreso.data.documentos.length === 0
-      // ) {
-      //   throw new Error("Debe incluir al menos un documento adjunto");
-      // }
 
       if (
         !reporteIngreso.data.imagenes ||
@@ -238,7 +222,12 @@ export default function ListaIngresoPage() {
         cantidad_galones: reporteIngreso.cantidad_galones,
         documentos: documentos as any,
         imagenes: imagenes as any,
-        fecha_creacion: new Date(reporteIngreso.fecha).toISOString(),
+        fecha_inicio: new Date(
+          reporteIngreso?.fecha_inicio || reporteIngreso.fecha
+        ).toISOString(),
+        fecha_fin: new Date(
+          reporteIngreso?.fecha_fin || reporteIngreso.fecha
+        ).toISOString(),
         notas: reporteIngreso.data?.notas || null,
         tipo_guia_remision: reporteIngreso.data?.tipo_guia_remision || null,
         guia_remision: reporteIngreso.data?.guia_remision || null,
@@ -281,8 +270,8 @@ export default function ListaIngresoPage() {
         {/* Header */}
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-1">
-            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
-              IC
+            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-green-500 font-bold">
+              <ClipboardDocumentListIcon className="w-4 h-4" />
             </div>
             <div>
               <span className="text-xs font-semibold text-white">

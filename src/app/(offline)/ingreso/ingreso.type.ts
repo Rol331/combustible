@@ -8,6 +8,8 @@ export interface IngresoCombustibleInput {
   cantidad_galones: number;
   tipo_guia_remision: string;
   fecha_creacion?: string;
+  fecha_inicio?: string;
+  fecha_fin?: string;
   guia_remision:
     | string
     | {

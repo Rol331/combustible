@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v21";
-const API_CACHE_NAME = "inacombustible-api-cache-v21";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v21";
+const CACHE_NAME = "inacombustible-cache-v22";
+const API_CACHE_NAME = "inacombustible-api-cache-v22";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v22";
 
 // URLs a cachear - usando las rutas reales que se ven en el navegador
 const urlsToCache = [
@@ -17,8 +17,10 @@ const urlsToCache = [
   "/informe",
   "/ingreso",
   "/salida",
+  "/kimbo",
   "/listaingreso",
   "/listasalida",
+  "/listakimbo",
 ];
 
 // Lista de rutas que sabemos que son offline
@@ -30,8 +32,10 @@ const offlineRoutes = [
   "/informe",
   "/ingreso",
   "/salida",
+  "/kimbo",
   "/listaingreso",
   "/listasalida",
+  "/listakimbo",
 ];
 
 // Instalación del Service Worker

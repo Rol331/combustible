@@ -49,6 +49,8 @@ export interface SalidaCombustibleInput {
   nombre_equipo_nuevo?: string;
   equipo_id?: string;
   tipo_equipo: string;
+  fecha_inicio?: string;
+  fecha_fin?: string;
 }
 
 // ---------Schema para el reporte ---------

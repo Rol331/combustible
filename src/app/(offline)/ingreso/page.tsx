@@ -10,6 +10,7 @@ import {
   MagnifyingGlassIcon,
   DocumentIcon,
   HomeIcon,
+  FireIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -73,6 +74,8 @@ function IngresoForm() {
       imagenes: [],
       ordenes_compra: [""],
     });
+
+  const [fechaCreacion, setFechaCreacion] = useState<string>("");
 
   const [guiaArchivo, setGuiaArchivo] = useState<File | null>(null);
   const [guiaArchivoOriginal, setGuiaArchivoOriginal] = useState<{
@@ -723,6 +726,8 @@ function IngresoForm() {
       const informeLocal = {
         id: isEditing ? reporteIngresoId : crypto.randomUUID(),
         fecha: new Date().toISOString(),
+        fecha_inicio: fechaCreacion || new Date().toISOString(),
+        fecha_fin: new Date().toISOString(),
         reportante: usuarios.find(
           (u) => u.id === ingresoCombustible.reportante_id
         ),
@@ -901,13 +906,17 @@ function IngresoForm() {
       setEnviarDocumentos(
         reporteIngreso.data?.documentos?.length > 0 ? true : false
       );
-      setEnviarNotas(reporteIngreso?.notas?.trim() ? true : false);
+      setEnviarNotas(reporteIngreso?.data?.notas?.trim() ? true : false);
 
       setIngresoCombustible({
         ...reporteIngreso.data,
         codigo: reporteIngreso?.codigo || 0,
         id: reporteIngreso?.id || "",
       });
+
+      setFechaCreacion(
+        reporteIngreso?.fecha_inicio || reporteIngreso?.fecha || ""
+      );
 
       // Procesar documentos originales si existen
       if (
@@ -1047,8 +1056,8 @@ function IngresoForm() {
         {/* Header */}
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
           <div className="flex items-center gap-1">
-            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
-              IC
+            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-green-500 font-bold">
+              <FireIcon className="h-5 w-5" />
             </div>
             <div>
               <span className="text-xs font-semibold text-white">
@@ -1081,15 +1090,6 @@ function IngresoForm() {
               <HomeIcon className="w-4 h-4 text-gray-300" />
             </Link>
           </div>
-
-          {/* div para mostrar el id del informe */}
-          {/* <div className="flex items-center gap-3">
-            {isEditing && !ingresoCombustible.codigo && (
-              <span className="text-xs font-bold text-gray-200 tracking-wider">
-                {ingresoCombustible?.id}
-              </span>
-            )}
-          </div> */}
         </div>
 
         <form

@@ -162,6 +162,10 @@ function SalidaForm() {
   const [enviarIncidentes, setEnviarIncidentes] = useState(false);
   const [enviarHorometro, setEnviarHorometro] = useState(false);
 
+  const [noIncidentes, setNoIncidentes] = useState(
+    imagenesIncidentes.length < 1 ? true : false
+  );
+
   // Manejar la hidratación del lado del cliente
   useEffect(() => {
     setIsClient(true);
@@ -2066,44 +2070,69 @@ function SalidaForm() {
 
         {/* Incidentes */}
         <div>
-          {/* Checkbox de notas  */}
-          <div className="flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={enviarIncidentes}
-              onChange={() => {
-                const newValue = !enviarIncidentes;
-                setEnviarIncidentes(newValue);
+          <div className="flex items-center justify-between mt-4 mb-2">
+            {/* Checkbox de notas  */}
+            <div className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={enviarIncidentes}
+                onChange={() => {
+                  const newValue = !enviarIncidentes;
+                  setEnviarIncidentes(newValue);
+                  setNoIncidentes(!noIncidentes);
 
-                // Si se desmarca el checkbox, limpiar los campos de incidentes
-                if (!newValue) {
-                  setSalidaCombustible((prev) => ({
-                    ...prev,
-                    notas: "",
-                  }));
-                  setImagenesIncidentes([]);
-                  setArchivosOriginales([]);
-                  setSalidaCombustible((prev) => ({
-                    ...prev,
-                    imagenes: [],
-                  }));
-                  // Limpiar errores relacionados
-                  setErrores((prev: any) => ({
-                    ...prev,
-                    notas: undefined,
-                    imagenesIncidentes: undefined,
-                  }));
-                }
-              }}
-              id="enviarIncidentes"
-              className="accent-blue-500 w-4 h-4"
-            />
-            <label
-              htmlFor="enviarIncidentes"
-              className="text-sm text-zinc-300 cursor-pointer"
-            >
-              Reportar Incidente
-            </label>
+                  // Si se desmarca el checkbox, limpiar los campos de incidentes
+                  if (!newValue) {
+                    setSalidaCombustible((prev) => ({
+                      ...prev,
+                      notas: "",
+                    }));
+                    setImagenesIncidentes([]);
+                    setArchivosOriginales([]);
+                    setSalidaCombustible((prev) => ({
+                      ...prev,
+                      imagenes: [],
+                    }));
+                    // Limpiar errores relacionados
+                    setErrores((prev: any) => ({
+                      ...prev,
+                      notas: undefined,
+                      imagenesIncidentes: undefined,
+                    }));
+                  }
+                }}
+                id="enviarIncidentes"
+                className="accent-blue-500 w-4 h-4"
+              />
+              <label
+                htmlFor="enviarIncidentes"
+                className="text-sm text-zinc-300 cursor-pointer"
+              >
+                Reportar Incidente
+              </label>
+            </div>
+
+            {/* No hay Incidentes */}
+            {!enviarIncidentes && (
+              <div className="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  checked={noIncidentes}
+                  onChange={() => {
+                    setNoIncidentes(!noIncidentes);
+                    setEnviarIncidentes(!enviarIncidentes);
+                  }}
+                  id="noIncidentes"
+                  className="accent-red-500 w-4 h-4"
+                />
+                <label
+                  htmlFor="noIncidentes"
+                  className="text-md text-red-300 cursor-pointer"
+                >
+                  No hay Incidentes
+                </label>
+              </div>
+            )}
           </div>
 
           {enviarIncidentes && (

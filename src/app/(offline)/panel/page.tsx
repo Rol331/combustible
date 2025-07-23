@@ -22,7 +22,6 @@ import {
 } from "@/lib/db/indexedDB";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { SyncButton } from "@/components/common/SyncButton";
 import clsx from "clsx";
 import { syncAllData } from "@/hooks";
 import toast from "react-hot-toast";

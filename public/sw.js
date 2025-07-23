@@ -1,8 +1,8 @@
-const CACHE_NAME = "inacombustible-cache-v23";
-const API_CACHE_NAME = "inacombustible-api-cache-v23";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v23";
+const CACHE_NAME = "inacombustible-cache-v24";
+const API_CACHE_NAME = "inacombustible-api-cache-v24";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v24";
 
-// URLs a cachear - usando las rutas reales que se ven en el navegador
+// URLs a cachear - incluyendo explícitamente archivos CSS
 const urlsToCache = [
   "/",
   "/manifest.webmanifest",
@@ -44,7 +44,7 @@ const offlineRoutes = [
 
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
-  console.log("Iniciando instalación del Service Worker");
+  console.log("Iniciando instalación del Service Worker v24");
 
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -52,7 +52,10 @@ self.addEventListener("install", (event) => {
       return Promise.all(
         urlsToCache.map((url) => {
           console.log(`Intentando cachear: ${url}`);
-          return cache.add(url).catch(() => Promise.resolve());
+          return cache.add(url).catch((error) => {
+            console.log(`Error cacheando ${url}:`, error);
+            return Promise.resolve();
+          });
         })
       );
     })
@@ -69,6 +72,30 @@ self.addEventListener("fetch", (event) => {
 
   // Ignorar solicitudes de extensiones y otros esquemas no soportados
   if (!url.protocol.startsWith("http")) {
+    return;
+  }
+
+  // Para archivos CSS, usar estrategia Network First sin interferir
+  if (
+    event.request.destination === "style" ||
+    event.request.url.includes(".css") ||
+    event.request.url.includes("_next/static/css")
+  ) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const responseToCache = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return response;
+        })
+        .catch(() => {
+          return caches.match(event.request);
+        })
+    );
     return;
   }
 
@@ -180,7 +207,7 @@ self.addEventListener("fetch", (event) => {
 
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
-  console.log("Service Worker activado");
+  console.log("Service Worker activado v24");
 
   event.waitUntil(
     caches.keys().then((cacheNames) => {

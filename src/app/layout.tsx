@@ -2,6 +2,7 @@ import type { Viewport } from "next";
 import { Inter } from "next/font/google";
 import "@/styles/globals.css";
 import { Providers } from "@/context/Providers";
+import { registerServiceWorker } from "@/lib/sw-register";
 // import OfflineRedirect from "@/components/OfflineRedirect";
 
 const inter = Inter({
@@ -33,13 +34,30 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Registrar Service Worker en el cliente
+  if (typeof window !== "undefined") {
+    registerServiceWorker();
+  }
+
   return (
     <html lang="es" className={inter.className}>
       <head>
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="icon" href="/icons/pwa-icon.svg" type="image/svg+xml" />
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+        />
+        <meta name="theme-color" content="#1a1c1e" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta
+          name="apple-mobile-web-app-status-bar-style"
+          content="black-translucent"
+        />
+        <meta name="apple-mobile-web-app-title" content="InaCombustible" />
+        <link rel="apple-touch-icon" href="/icons/pwa-icon144.svg" />
       </head>
-      <body>
+      <body className="antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -10,10 +10,12 @@ import {
   PowerIcon,
   ArrowPathIcon,
   CubeIcon,
+  ArchiveBoxIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  getReportesAlmacenaje,
   getReportesIngreso,
   getReportesKimbo,
   getReportesSalida,
@@ -36,6 +38,7 @@ interface Counters {
   reportesIngreso: number;
   reportesSalida: number;
   reportesKimbo: number;
+  reportesAlmacenaje: number;
 }
 
 export default function PanelPage() {
@@ -44,6 +47,7 @@ export default function PanelPage() {
     reportesIngreso: 0,
     reportesSalida: 0,
     reportesKimbo: 0,
+    reportesAlmacenaje: 0,
   });
   const [loadingUser, setLoadingUser] = useState(true);
   const router = useRouter();
@@ -64,17 +68,23 @@ export default function PanelPage() {
   useEffect(() => {
     const loadCounters = async () => {
       try {
-        const [reportesIngreso, reportesSalida, reportesKimbo] =
-          await Promise.all([
-            getReportesIngreso(),
-            getReportesSalida(),
-            getReportesKimbo(),
-          ]);
+        const [
+          reportesIngreso,
+          reportesSalida,
+          reportesKimbo,
+          reportesAlmacenaje,
+        ] = await Promise.all([
+          getReportesIngreso(),
+          getReportesSalida(),
+          getReportesKimbo(),
+          getReportesAlmacenaje(),
+        ]);
 
         setCounters({
           reportesIngreso: reportesIngreso.length,
           reportesSalida: reportesSalida.length,
           reportesKimbo: reportesKimbo.length,
+          reportesAlmacenaje: reportesAlmacenaje.length,
         });
       } catch (error) {
         console.error("Error al cargar los contadores:", error);
@@ -276,7 +286,10 @@ export default function PanelPage() {
                 Formularios
               </p>
               <p className="text-lg font-bold text-white">
-                {counters.reportesIngreso + counters.reportesSalida}
+                {counters.reportesIngreso +
+                  counters.reportesSalida +
+                  counters.reportesKimbo +
+                  counters.reportesAlmacenaje}
               </p>
             </div>
             <div className="bg-gray-800 p-1.5 rounded-md">
@@ -350,6 +363,21 @@ export default function PanelPage() {
                 </div>
               </div>
             </Link>
+            <Link href="/almacenaje">
+              <div className="bg-gray-900 border border-gray-700 rounded-lg p-2 shadow-sm hover:shadow-md transition-all duration-300">
+                <div className="flex items-center gap-2">
+                  <div className="bg-gray-800 p-1.5 rounded-md">
+                    <ArchiveBoxIcon className="h-5 w-5 text-yellow-500" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-semibold text-white">
+                      R. Almacenaje
+                    </span>
+                    <p className="text-xs text-gray-400">Crear nuevo</p>
+                  </div>
+                </div>
+              </div>
+            </Link>
           </div>
         </div>
 
@@ -407,6 +435,24 @@ export default function PanelPage() {
                     </span>
                     <p className="text-xs text-gray-400">
                       {counters.reportesKimbo} almacenados
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </Link>
+
+            <Link href="/listaalmacenaje">
+              <div className="bg-gray-900 border border-gray-700 rounded-lg p-2 shadow-sm hover:shadow-md transition-all duration-300">
+                <div className="flex items-center gap-2">
+                  <div className="bg-gray-800 p-1.5 rounded-md">
+                    <ClipboardDocumentListIcon className="w-4 h-4 text-yellow-500" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-semibold text-white">
+                      R. Almacenaje
+                    </span>
+                    <p className="text-xs text-gray-400">
+                      {counters.reportesAlmacenaje} almacenados
                     </p>
                   </div>
                 </div>

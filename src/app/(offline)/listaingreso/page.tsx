@@ -84,6 +84,10 @@ export default function ListaIngresoPage() {
 
   const validarInformeIngreso = (reporteIngreso: ReporteIngresoLocal) => {
     try {
+      if (!reporteIngreso.data.obra_id) {
+        throw new Error("ID de obra no encontrado");
+      }
+
       if (!reporteIngreso.data.combustible_id) {
         throw new Error("ID de combustible no encontrado");
       }
@@ -231,6 +235,7 @@ export default function ListaIngresoPage() {
         notas: reporteIngreso.data?.notas || null,
         tipo_guia_remision: reporteIngreso.data?.tipo_guia_remision || null,
         guia_remision: reporteIngreso.data?.guia_remision || null,
+        obra_id: reporteIngreso.data?.obra_id || null,
       };
 
       const resultado = await createReporteIngresoCombustible(

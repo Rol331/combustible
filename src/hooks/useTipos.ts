@@ -142,6 +142,9 @@ export async function loadInitialData() {
       DBStore.RECURSOS_ACTIVOS_FIJOS,
       DBStore.CONTADORES,
       DBStore.REPORTES_KIMBO,
+      DBStore.REPORTES_ALMACENJE,
+      DBStore.REPORTES_INGRESO,
+      DBStore.REPORTES_SALIDA,
     ];
 
     const existingStores = Array.from(db.objectStoreNames);

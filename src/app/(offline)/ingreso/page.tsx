@@ -19,6 +19,7 @@ import {
   getContadorById,
   getTanqueosCombustibles,
   getUsuarios,
+  getObras,
   initDB,
   incrementarContadorSeguro,
 } from "@/lib/db/indexedDB";
@@ -27,6 +28,7 @@ import { toast } from "react-hot-toast";
 import { IngresoCombustibleInput } from "./ingreso.type";
 import { TanqueoCombustible } from "@/types/tanqueoCombustible.types";
 import { Usuario } from "@/types/tipos.types";
+import { Obra } from "@/types/maquinaria.types";
 import { useAuth } from "@/context/AuthContext";
 import Image from "next/image";
 import Link from "next/link";
@@ -73,6 +75,7 @@ function IngresoForm() {
       documentos: [],
       imagenes: [],
       ordenes_compra: [""],
+      obra_id: "",
     });
 
   const [fechaCreacion, setFechaCreacion] = useState<string>("");
@@ -125,6 +128,7 @@ function IngresoForm() {
     }>
   >([]);
   const [errores, setErrores] = useState<any>({});
+  const [hasSubmitted, setHasSubmitted] = useState(false);
   const [hasInteractedWithGuiaRemision, setHasInteractedWithGuiaRemision] =
     useState(false);
 
@@ -133,15 +137,30 @@ function IngresoForm() {
     TanqueoCombustible[]
   >([]);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [obras, setObras] = useState<Obra[]>([]);
 
   // Estados para el select con buscador de usuarios
   const [showUsuarioSearch, setShowUsuarioSearch] = useState(false);
   const [usuarioSearchTerm, setUsuarioSearchTerm] = useState("");
   const [filteredUsuarios, setFilteredUsuarios] = useState<Usuario[]>([]);
 
+  // Estados para el select con buscador de obras
+  const [showObraSearch, setShowObraSearch] = useState(false);
+  const [obraSearchTerm, setObraSearchTerm] = useState("");
+  const [filteredObras, setFilteredObras] = useState<Obra[]>([]);
+
   const [enviarGuiaRemision, setEnviarGuiaRemision] = useState(false);
   const [enviarDocumentos, setEnviarDocumentos] = useState(false);
   const [enviarNotas, setEnviarNotas] = useState(false);
+
+  // Estado para el modal de vista previa
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [showDocumentosModal, setShowDocumentosModal] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<{
+    src: string;
+    filename: string;
+    size?: number;
+  } | null>(null);
 
   // Handlers para campos dinámicos de OC
   const handleOCChange = (idx: number, value: string) => {
@@ -233,6 +252,27 @@ function IngresoForm() {
         setErrores((prev: any) => ({
           ...prev,
           usuario: "Seleccione el usuario reportante",
+        }));
+      }
+    }, 100);
+  };
+
+  // Handlers para el select con buscador de obras
+  const handleObraSelect = (obraId: string) => {
+    setIngresoCombustible({
+      ...ingresoCombustible,
+      obra_id: obraId,
+    });
+    setShowObraSearch(false);
+    setObraSearchTerm("");
+    // Validar en tiempo real
+    setTimeout(() => {
+      if (obraId) {
+        setErrores((prev: any) => ({ ...prev, obra: undefined }));
+      } else {
+        setErrores((prev: any) => ({
+          ...prev,
+          obra: "Seleccione la obra",
         }));
       }
     }, 100);
@@ -657,6 +697,7 @@ function IngresoForm() {
     )
       err.codigosOC =
         "Todos los códigos OC son obligatorios cuando hay múltiples órdenes de compra";
+    if (!ingresoCombustible.obra_id) err.obra = "Seleccione la obra";
     if (!ingresoCombustible.combustible_id)
       err.combustible = "Seleccione el combustible";
     if (!ingresoCombustible.tanqueo_id) err.tanque = "Seleccione el tanqueo";
@@ -719,6 +760,7 @@ function IngresoForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setHasSubmitted(true); // Activar validación en tiempo real
     if (!validar()) return;
 
     try {
@@ -783,21 +825,31 @@ function IngresoForm() {
   useEffect(() => {
     const cargarDatos = async () => {
       try {
-        const [combustiblesData, tanqueosCombustiblesData, usuariosData] =
-          await Promise.all([
-            getCombustibles(),
-            getTanqueosCombustibles(),
-            getUsuarios(),
-          ]);
+        const [
+          combustiblesData,
+          tanqueosCombustiblesData,
+          usuariosData,
+          obrasData,
+        ] = await Promise.all([
+          getCombustibles(),
+          getTanqueosCombustibles(),
+          getUsuarios(),
+          getObras(),
+        ]);
 
-        setCombustibles(combustiblesData);
+        setCombustibles(
+          combustiblesData.filter((c) => c.id !== "68801e2a55488678d8103803")
+        );
         setTanqueosCombustibles(tanqueosCombustiblesData);
         setUsuarios(usuariosData);
+        setObras(obrasData);
         setFilteredUsuarios(usuariosData.filter((u) => u.id !== user?.id));
+        setFilteredObras(obrasData);
         if (
           combustiblesData.length === 0 ||
           tanqueosCombustiblesData.length === 0 ||
-          usuariosData.length === 0
+          usuariosData.length === 0 ||
+          obrasData.length === 0
         ) {
           toast.error(
             "Algunos datos no están disponibles. El formulario puede tener funcionalidad limitada."
@@ -824,12 +876,24 @@ function IngresoForm() {
     );
   }, [usuarioSearchTerm, usuarios, user?.id]);
 
+  // Filtrar obras basado en el término de búsqueda
+  useEffect(() => {
+    setFilteredObras(
+      obras.filter((o) =>
+        o.nombre.toLowerCase().includes(obraSearchTerm.toLowerCase())
+      )
+    );
+  }, [obraSearchTerm, obras]);
+
   // Cerrar dropdown cuando se hace clic fuera
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Element;
       if (!target.closest(".usuario-search-container")) {
         setShowUsuarioSearch(false);
+      }
+      if (!target.closest(".obra-search-container")) {
+        setShowObraSearch(false);
       }
     };
 
@@ -912,6 +976,7 @@ function IngresoForm() {
         ...reporteIngreso.data,
         codigo: reporteIngreso?.codigo || 0,
         id: reporteIngreso?.id || "",
+        obra_id: reporteIngreso?.data?.obra_id || "",
       });
 
       setFechaCreacion(
@@ -1275,6 +1340,65 @@ function IngresoForm() {
             )}
           </div>
 
+          {/* Obra */}
+          <div>
+            <label className="block text-sm font-medium text-zinc-200">
+              Obra *
+            </label>
+            <div className="relative obra-search-container">
+              <button
+                type="button"
+                className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 text-left focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                  hasSubmitted && errores.obra
+                    ? "!border-red-500 focus:!ring-red-500 focus:!border-red-500"
+                    : "!border-zinc-700"
+                }`}
+                onClick={() => setShowObraSearch(!showObraSearch)}
+              >
+                {obras.find((o) => o.id === ingresoCombustible.obra_id) ? (
+                  <span className="text-zinc-100">
+                    {obras.find((o) => o.id === ingresoCombustible.obra_id)
+                      ?.nombre || ""}
+                  </span>
+                ) : (
+                  <span className="text-zinc-400">Seleccione la obra</span>
+                )}
+              </button>
+              {showObraSearch && (
+                <div className="absolute z-50 w-full mt-1 bg-gray-800 border border-zinc-700 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                  <input
+                    type="text"
+                    className="w-full p-2 bg-gray-800 border-b border-zinc-700 text-zinc-100 placeholder-zinc-400 focus:outline-none"
+                    placeholder="Buscar obra..."
+                    value={obraSearchTerm}
+                    onChange={(e) => setObraSearchTerm(e.target.value)}
+                  />
+                  <div className="max-h-48 overflow-y-auto">
+                    {filteredObras.length === 0 ? (
+                      <div className="p-2 text-zinc-400 text-sm">
+                        No se encontraron obras
+                      </div>
+                    ) : (
+                      filteredObras.map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          className="w-full p-2 text-left text-zinc-100 hover:bg-gray-700 transition"
+                          onClick={() => handleObraSelect(o.id)}
+                        >
+                          {o.nombre}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            {hasSubmitted && errores.obra && (
+              <p className="text-xs text-red-400 mt-1">{errores.obra}</p>
+            )}
+          </div>
+
           {/* Combustible y Tanqueo */}
           <div className="flex flex-col sm:flex-row gap-2">
             {/* Combustible */}
@@ -1573,121 +1697,416 @@ function IngresoForm() {
                     Archivo de Guía de Remisión{" "}
                     {enviarGuiaRemision ? "(*)" : ""}
                   </label>
-                  <div
-                    className={`relative bg-gray-800 border-2 border-dashed rounded-lg p-4 transition-all duration-300 hover:border-blue-500 hover:bg-gray-750 focus-within:border-blue-500 focus-within:bg-gray-750 ${
-                      enviarGuiaRemision && errores.guiaArchivo
-                        ? "!border-red-500 hover:!border-red-400"
-                        : "!border-zinc-600"
-                    }`}
-                  >
-                    <input
-                      type="file"
-                      onChange={(e) => {
-                        if (e.target.files && e.target.files[0]) {
-                          const file = e.target.files[0];
-                          if (validateFile(file)) {
-                            setGuiaArchivo(file);
-                            // Convertir archivo a base64 y guardar en estado
-                            const reader = new FileReader();
-                            reader.onload = () => {
-                              const base64Data = reader.result as string;
-                              if (base64Data) {
+                  <div className="mt-2">
+                    {/* Vista previa de archivo existente */}
+                    {(guiaArchivo ||
+                      guiaArchivoOriginal ||
+                      (typeof ingresoCombustible.guia_remision === "object" &&
+                        ingresoCombustible.guia_remision !== null)) && (
+                      <div className="mb-3 p-3 bg-gray-800 border border-zinc-700 rounded-lg">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            {/* Miniatura */}
+                            <div className="relative w-12 h-12 bg-gray-900 rounded overflow-hidden border border-zinc-600">
+                              {guiaArchivo ? (
+                                guiaArchivo.type.startsWith("image/") ? (
+                                  <Image
+                                    src={
+                                      (guiaArchivo as any).base64Data ||
+                                      URL.createObjectURL(guiaArchivo)
+                                    }
+                                    alt="Vista previa de la guía"
+                                    fill
+                                    className="object-cover"
+                                    onError={(e) => {
+                                      const target =
+                                        e.target as HTMLImageElement;
+                                      target.src = "/placeholder-image.png";
+                                    }}
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                                    <DocumentIcon className="w-5 h-5" />
+                                  </div>
+                                )
+                              ) : guiaArchivoOriginal ? (
+                                guiaArchivoOriginal.mimetype.startsWith(
+                                  "image/"
+                                ) ? (
+                                  <Image
+                                    src={guiaArchivoOriginal.data}
+                                    alt="Vista previa de la guía"
+                                    fill
+                                    className="object-cover"
+                                    onError={(e) => {
+                                      const target =
+                                        e.target as HTMLImageElement;
+                                      target.src = "/placeholder-image.png";
+                                    }}
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                                    <DocumentIcon className="w-5 h-5" />
+                                  </div>
+                                )
+                              ) : typeof ingresoCombustible.guia_remision ===
+                                  "object" &&
+                                ingresoCombustible.guia_remision !== null ? (
+                                (() => {
+                                  const guiaData =
+                                    ingresoCombustible.guia_remision as {
+                                      filename: string;
+                                      data: string;
+                                    };
+                                  const isImage =
+                                    guiaData.data.startsWith("data:image/");
+                                  return isImage ? (
+                                    <Image
+                                      src={guiaData.data}
+                                      alt="Vista previa de la guía"
+                                      fill
+                                      className="object-cover"
+                                      onError={(e) => {
+                                        const target =
+                                          e.target as HTMLImageElement;
+                                        target.src = "/placeholder-image.png";
+                                      }}
+                                    />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                                      <DocumentIcon className="w-5 h-5" />
+                                    </div>
+                                  );
+                                })()
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                                  <DocumentIcon className="w-5 h-5" />
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Información del archivo */}
+                            <div className="flex-1 min-w-0 max-w-[200px]">
+                              <p className="text-sm font-semibold text-white truncate">
+                                {guiaArchivo
+                                  ? guiaArchivo.name
+                                  : guiaArchivoOriginal
+                                  ? guiaArchivoOriginal.filename
+                                  : typeof ingresoCombustible.guia_remision ===
+                                      "object" &&
+                                    ingresoCombustible.guia_remision !== null
+                                  ? (
+                                      ingresoCombustible.guia_remision as {
+                                        filename: string;
+                                        data: string;
+                                      }
+                                    ).filename
+                                  : "Archivo de guía de remisión"}
+                              </p>
+                              <p className="text-xs text-zinc-400 truncate">
+                                {guiaArchivo
+                                  ? "Archivo seleccionado"
+                                  : "Archivo existente"}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Botones de acción */}
+                          <div className="flex items-center gap-2">
+                            {(() => {
+                              const isImage = guiaArchivo
+                                ? guiaArchivo.type.startsWith("image/")
+                                : guiaArchivoOriginal
+                                ? guiaArchivoOriginal.mimetype.startsWith(
+                                    "image/"
+                                  )
+                                : typeof ingresoCombustible.guia_remision ===
+                                    "object" &&
+                                  ingresoCombustible.guia_remision !== null
+                                ? (
+                                    ingresoCombustible.guia_remision as {
+                                      filename: string;
+                                      data: string;
+                                    }
+                                  ).data.startsWith("data:image/")
+                                : false;
+
+                              if (isImage) {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const imageSrc = guiaArchivo
+                                        ? (guiaArchivo as any).base64Data ||
+                                          URL.createObjectURL(guiaArchivo)
+                                        : guiaArchivoOriginal
+                                        ? guiaArchivoOriginal.data
+                                        : (
+                                            ingresoCombustible.guia_remision as {
+                                              filename: string;
+                                              data: string;
+                                            }
+                                          ).data;
+
+                                      setSelectedImage({
+                                        src: imageSrc,
+                                        filename: guiaArchivo
+                                          ? guiaArchivo.name
+                                          : guiaArchivoOriginal
+                                          ? guiaArchivoOriginal.filename
+                                          : (
+                                              ingresoCombustible.guia_remision as {
+                                                filename: string;
+                                                data: string;
+                                              }
+                                            ).filename,
+                                        size: guiaArchivo?.size,
+                                      });
+                                      setShowImageModal(true);
+                                    }}
+                                    className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                                    title="Ver imagen"
+                                  >
+                                    <svg
+                                      className="w-4 h-4"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                      />
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                      />
+                                    </svg>
+                                  </button>
+                                );
+                              } else {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const fileData = guiaArchivo
+                                        ? (guiaArchivo as any).base64Data
+                                        : guiaArchivoOriginal
+                                        ? guiaArchivoOriginal.data
+                                        : (
+                                            ingresoCombustible.guia_remision as {
+                                              filename: string;
+                                              data: string;
+                                            }
+                                          ).data;
+
+                                      const fileName = guiaArchivo
+                                        ? guiaArchivo.name
+                                        : guiaArchivoOriginal
+                                        ? guiaArchivoOriginal.filename
+                                        : (
+                                            ingresoCombustible.guia_remision as {
+                                              filename: string;
+                                              data: string;
+                                            }
+                                          ).filename;
+
+                                      const link = document.createElement("a");
+                                      link.href = fileData;
+                                      link.download = fileName;
+                                      link.target = "_blank";
+                                      document.body.appendChild(link);
+                                      link.click();
+                                      document.body.removeChild(link);
+                                    }}
+                                    className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                                    title="Descargar archivo"
+                                  >
+                                    <svg
+                                      className="w-4 h-4"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                      />
+                                    </svg>
+                                  </button>
+                                );
+                              }
+                            })()}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                // Simular clic en el input de archivo para cambiar
+                                const fileInput =
+                                  document.createElement("input");
+                                fileInput.type = "file";
+                                fileInput.accept =
+                                  "image/*,.pdf,.doc,.docx,.xls,.xlsx";
+                                fileInput.onchange = (e) => {
+                                  const target = e.target as HTMLInputElement;
+                                  if (target.files && target.files[0]) {
+                                    const file = target.files[0];
+                                    if (validateFile(file)) {
+                                      setGuiaArchivo(file);
+                                      // Convertir archivo a base64 y guardar en estado
+                                      const reader = new FileReader();
+                                      reader.onload = () => {
+                                        const base64Data =
+                                          reader.result as string;
+                                        if (base64Data) {
+                                          setIngresoCombustible({
+                                            ...ingresoCombustible,
+                                            guia_remision: {
+                                              filename: file.name,
+                                              data: base64Data,
+                                            },
+                                          });
+                                          // Validar en tiempo real solo si enviarGuiaRemision es true
+                                          if (enviarGuiaRemision) {
+                                            setErrores((prev: any) => ({
+                                              ...prev,
+                                              guiaArchivo: undefined,
+                                            }));
+                                          }
+                                        }
+                                      };
+                                      reader.readAsDataURL(file);
+                                    }
+                                  }
+                                };
+                                fileInput.click();
+                              }}
+                              className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                              title="Cambiar archivo"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                                />
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGuiaArchivo(null);
+                                setGuiaArchivoOriginal(null);
                                 setIngresoCombustible({
                                   ...ingresoCombustible,
-                                  guia_remision: {
-                                    filename: file.name,
-                                    data: base64Data,
-                                  },
+                                  guia_remision: "",
                                 });
                                 // Validar en tiempo real solo si enviarGuiaRemision es true
                                 if (enviarGuiaRemision) {
                                   setErrores((prev: any) => ({
                                     ...prev,
-                                    guiaArchivo: undefined,
+                                    guiaArchivo: "Adjunte la guía de remisión",
+                                  }));
+                                }
+                              }}
+                              className="text-red-400 hover:text-red-300 transition-colors p-1.5 rounded hover:bg-red-900/20 cursor-pointer"
+                              title="Eliminar archivo"
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Área de selección de archivo - solo se muestra cuando NO hay archivo */}
+                    {!guiaArchivo &&
+                      !guiaArchivoOriginal &&
+                      !(
+                        typeof ingresoCombustible.guia_remision === "object" &&
+                        ingresoCombustible.guia_remision !== null
+                      ) && (
+                        <div
+                          className={`relative bg-gray-800 border-2 border-dashed rounded-lg p-4 transition-all duration-300 hover:border-blue-500 hover:bg-gray-750 focus-within:border-blue-500 focus-within:bg-gray-750 ${
+                            enviarGuiaRemision && errores.guiaArchivo
+                              ? "!border-red-500 hover:!border-red-400"
+                              : "!border-zinc-600"
+                          }`}
+                        >
+                          <input
+                            type="file"
+                            onChange={(e) => {
+                              if (e.target.files && e.target.files[0]) {
+                                const file = e.target.files[0];
+                                if (validateFile(file)) {
+                                  setGuiaArchivo(file);
+                                  // Convertir archivo a base64 y guardar en estado
+                                  const reader = new FileReader();
+                                  reader.onload = () => {
+                                    const base64Data = reader.result as string;
+                                    if (base64Data) {
+                                      setIngresoCombustible({
+                                        ...ingresoCombustible,
+                                        guia_remision: {
+                                          filename: file.name,
+                                          data: base64Data,
+                                        },
+                                      });
+                                      // Validar en tiempo real solo si enviarGuiaRemision es true
+                                      if (enviarGuiaRemision) {
+                                        setErrores((prev: any) => ({
+                                          ...prev,
+                                          guiaArchivo: undefined,
+                                        }));
+                                      }
+                                    }
+                                  };
+                                  reader.readAsDataURL(file);
+                                }
+                              } else {
+                                // Si no hay archivo seleccionado, limpiar el estado
+                                setGuiaArchivo(null);
+                                setIngresoCombustible({
+                                  ...ingresoCombustible,
+                                  guia_remision: "",
+                                });
+                                // Validar en tiempo real solo si enviarGuiaRemision es true
+                                if (enviarGuiaRemision) {
+                                  setErrores((prev: any) => ({
+                                    ...prev,
+                                    guiaArchivo: "Adjunte la guía de remisión",
                                   }));
                                 }
                               }
-                            };
-                            reader.readAsDataURL(file);
-                          }
-                        } else {
-                          // Si no hay archivo seleccionado, limpiar el estado
-                          setGuiaArchivo(null);
-                          setIngresoCombustible({
-                            ...ingresoCombustible,
-                            guia_remision: "",
-                          });
-                          // Validar en tiempo real solo si enviarGuiaRemision es true
-                          if (enviarGuiaRemision) {
-                            setErrores((prev: any) => ({
-                              ...prev,
-                              guiaArchivo: "Adjunte la guía de remisión",
-                            }));
-                          }
-                        }
-                      }}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                    <div className="flex items-center justify-center gap-2 text-zinc-400">
-                      <PaperClipIcon className="w-5 h-5" />
-                      <span className="text-sm font-medium">
-                        {guiaArchivo
-                          ? guiaArchivo.name
-                          : guiaArchivoOriginal
-                          ? guiaArchivoOriginal.filename
-                          : typeof ingresoCombustible.guia_remision ===
-                              "object" &&
-                            ingresoCombustible.guia_remision !== null
-                          ? ingresoCombustible.guia_remision.filename
-                          : "Haz clic para seleccionar archivo"}
-                      </span>
-                    </div>
-                    {(guiaArchivo ||
-                      guiaArchivoOriginal ||
-                      (typeof ingresoCombustible.guia_remision === "object" &&
-                        ingresoCombustible.guia_remision !== null)) && (
-                      <div className="mt-2 p-2 bg-gray-900 rounded border border-zinc-700 flex items-center justify-between">
-                        <span className="text-xs text-zinc-300 flex items-center gap-1">
-                          <DocumentIcon className="w-3 h-3" />
-                          {guiaArchivo
-                            ? guiaArchivo.name
-                            : guiaArchivoOriginal
-                            ? guiaArchivoOriginal.filename
-                            : typeof ingresoCombustible.guia_remision ===
-                                "object" &&
-                              ingresoCombustible.guia_remision !== null
-                            ? ingresoCombustible.guia_remision.filename
-                            : "Archivo de guía"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGuiaArchivo(null);
-                            setGuiaArchivoOriginal(null);
-                            setIngresoCombustible({
-                              ...ingresoCombustible,
-                              guia_remision: "",
-                            });
-                            // Validar en tiempo real solo si enviarGuiaRemision es true
-                            if (enviarGuiaRemision) {
-                              setErrores((prev: any) => ({
-                                ...prev,
-                                guiaArchivo: "Adjunte la guía de remisión",
-                              }));
-                            }
-                          }}
-                          className="text-red-400 hover:text-red-300 transition-colors"
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </button>
-                      </div>
+                            }}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"
+                          />
+                          <div className="flex items-center justify-center gap-2 text-zinc-400">
+                            <PaperClipIcon className="w-5 h-5" />
+                            <span className="text-sm font-medium">
+                              Haz clic para seleccionar archivo
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    {enviarGuiaRemision && errores.guiaArchivo && (
+                      <p className="text-xs text-red-400 mt-1">
+                        {errores.guiaArchivo}
+                      </p>
                     )}
                   </div>
-                  {enviarGuiaRemision && errores.guiaArchivo && (
-                    <p className="text-xs text-red-400 mt-1">
-                      {errores.guiaArchivo}
-                    </p>
-                  )}
                 </div>
               </>
             )}
@@ -1808,18 +2227,86 @@ function IngresoForm() {
                               ) : (
                                 <DocumentIcon className="w-5 h-5 text-zinc-400" />
                               )}
-                              <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                              <span className="text-xs text-zinc-300 truncate max-w-[200px]">
                                 {file.filename}
                               </span>
                             </div>
-                            <Button
-                              variant="danger"
-                              light
-                              className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                              onClick={() => removeDocumentoOriginal(index)}
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              {file.tipo === "imagen" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedImage({
+                                      src: file.originalFile?.data || "",
+                                      filename: file.filename,
+                                    });
+                                    setShowDocumentosModal(true);
+                                  }}
+                                  className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                                  title="Ver imagen"
+                                >
+                                  <svg
+                                    className="w-4 h-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                    />
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                    />
+                                  </svg>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (file.originalFile?.data) {
+                                      const link = document.createElement("a");
+                                      link.href = file.originalFile.data;
+                                      link.download = file.filename;
+                                      link.target = "_blank";
+                                      document.body.appendChild(link);
+                                      link.click();
+                                      document.body.removeChild(link);
+                                    }
+                                  }}
+                                  className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                                  title="Descargar archivo"
+                                >
+                                  <svg
+                                    className="w-4 h-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                    />
+                                  </svg>
+                                </button>
+                              )}
+                              <Button
+                                variant="danger"
+                                light
+                                className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
+                                onClick={() => removeDocumentoOriginal(index)}
+                                title="Eliminar archivo"
+                              >
+                                <TrashIcon className="w-4 h-4" />
+                              </Button>
+                            </div>
                           </div>
                         ))}
 
@@ -1848,18 +2335,85 @@ function IngresoForm() {
                               ) : (
                                 <DocumentIcon className="w-5 h-5 text-zinc-400" />
                               )}
-                              <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                              <span className="text-xs text-zinc-300 truncate max-w-[200px]">
                                 {file.name}
                               </span>
                             </div>
-                            <Button
-                              variant="danger"
-                              light
-                              className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                              onClick={() => removeDocumento(index)}
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              {file.type.startsWith("image/") ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedImage({
+                                      src: (file as any).base64Data,
+                                      filename: file.name,
+                                      size: file.size,
+                                    });
+                                    setShowDocumentosModal(true);
+                                  }}
+                                  className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                                  title="Ver imagen"
+                                >
+                                  <svg
+                                    className="w-4 h-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                    />
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                    />
+                                  </svg>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const link = document.createElement("a");
+                                    link.href = (file as any).base64Data;
+                                    link.download = file.name;
+                                    link.target = "_blank";
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    document.body.removeChild(link);
+                                  }}
+                                  className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                                  title="Descargar archivo"
+                                >
+                                  <svg
+                                    className="w-4 h-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                    />
+                                  </svg>
+                                </button>
+                              )}
+                              <Button
+                                variant="danger"
+                                light
+                                className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
+                                onClick={() => removeDocumento(index)}
+                                title="Eliminar archivo"
+                              >
+                                <TrashIcon className="w-4 h-4" />
+                              </Button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -2032,18 +2586,86 @@ function IngresoForm() {
                           ) : (
                             <DocumentIcon className="w-5 h-5 text-zinc-400" />
                           )}
-                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                          <span className="text-xs text-zinc-300 truncate max-w-[200px]">
                             {file.filename}
                           </span>
                         </div>
-                        <Button
-                          variant="danger"
-                          light
-                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                          onClick={() => removeImagenOriginal(index)}
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          {file.tipo === "imagen" ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedImage({
+                                  src: file.originalFile?.data || "",
+                                  filename: file.filename,
+                                });
+                                setShowImageModal(true);
+                              }}
+                              className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                              title="Ver imagen"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                />
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                />
+                              </svg>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (file.originalFile?.data) {
+                                  const link = document.createElement("a");
+                                  link.href = file.originalFile.data;
+                                  link.download = file.filename;
+                                  link.target = "_blank";
+                                  document.body.appendChild(link);
+                                  link.click();
+                                  document.body.removeChild(link);
+                                }
+                              }}
+                              className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                              title="Descargar archivo"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                />
+                              </svg>
+                            </button>
+                          )}
+                          <Button
+                            variant="danger"
+                            light
+                            className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
+                            onClick={() => removeImagenOriginal(index)}
+                            title="Eliminar archivo"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
 
@@ -2071,18 +2693,85 @@ function IngresoForm() {
                           ) : (
                             <DocumentIcon className="w-5 h-5 text-zinc-400" />
                           )}
-                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                          <span className="text-xs text-zinc-300 truncate max-w-[200px]">
                             {file.name}
                           </span>
                         </div>
-                        <Button
-                          variant="danger"
-                          light
-                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                          onClick={() => removeFile(index)}
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          {file.type.startsWith("image/") ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedImage({
+                                  src: (file as any).base64Data,
+                                  filename: file.name,
+                                  size: file.size,
+                                });
+                                setShowImageModal(true);
+                              }}
+                              className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                              title="Ver imagen"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                />
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                />
+                              </svg>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const link = document.createElement("a");
+                                link.href = (file as any).base64Data;
+                                link.download = file.name;
+                                link.target = "_blank";
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                              }}
+                              className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                              title="Descargar archivo"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                />
+                              </svg>
+                            </button>
+                          )}
+                          <Button
+                            variant="danger"
+                            light
+                            className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
+                            onClick={() => removeFile(index)}
+                            title="Eliminar archivo"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -2115,6 +2804,114 @@ function IngresoForm() {
             </Button>
           </div>
         </form>
+
+        {/* Modal de vista previa para imágenes */}
+        {showImageModal && selectedImage && (
+          <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4">
+            <div className="relative w-full h-full flex items-center justify-center">
+              {/* Botón de cerrar */}
+              <button
+                onClick={() => {
+                  setShowImageModal(false);
+                  setSelectedImage(null);
+                }}
+                className="absolute top-4 right-4 z-10 bg-gray-900 bg-opacity-75 text-white p-2 rounded-full hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                <svg
+                  className="w-6 h-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+
+              {/* Imagen en pantalla completa */}
+              <div className="relative w-full h-full flex items-center justify-center">
+                <Image
+                  src={selectedImage.src}
+                  alt={selectedImage.filename}
+                  fill
+                  className="object-contain"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    target.src = "/placeholder-image.png";
+                  }}
+                />
+              </div>
+
+              {/* Información de la imagen */}
+              <div className="absolute bottom-4 left-4 right-4 bg-gray-900 bg-opacity-75 text-white p-3 rounded-lg">
+                <p className="text-sm font-medium">{selectedImage.filename}</p>
+                {selectedImage.size && (
+                  <p className="text-xs text-gray-300">
+                    {(selectedImage.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal de vista previa para documentos */}
+        {showDocumentosModal && selectedImage && (
+          <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4">
+            <div className="relative w-full h-full flex items-center justify-center">
+              {/* Botón de cerrar */}
+              <button
+                onClick={() => {
+                  setShowDocumentosModal(false);
+                  setSelectedImage(null);
+                }}
+                className="absolute top-4 right-4 z-10 bg-gray-900 bg-opacity-75 text-white p-2 rounded-full hover:bg-gray-800 transition-colors cursor-pointer"
+              >
+                <svg
+                  className="w-6 h-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+
+              {/* Imagen en pantalla completa */}
+              <div className="relative w-full h-full flex items-center justify-center">
+                <Image
+                  src={selectedImage.src}
+                  alt={selectedImage.filename}
+                  fill
+                  className="object-contain"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    target.src = "/placeholder-image.png";
+                  }}
+                />
+              </div>
+
+              {/* Información de la imagen */}
+              <div className="absolute bottom-4 left-4 right-4 bg-gray-900 bg-opacity-75 text-white p-3 rounded-lg">
+                <p className="text-sm font-medium">{selectedImage.filename}</p>
+                {selectedImage.size && (
+                  <p className="text-xs text-gray-300">
+                    {(selectedImage.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

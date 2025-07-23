@@ -11,6 +11,10 @@ import { TanqueoCombustible } from "@/types/tanqueoCombustible.types";
 import { RecursoActivoFijo } from "@/types/recursoActivoFijo.types";
 import { Contador } from "@/types/contadores.types";
 import { Kimbo, KimboData } from "@/app/(offline)/kimbo/kimbo.type";
+import {
+  Almacenaje,
+  AlmacenajeData,
+} from "@/app/(offline)/almacenaje/almacenaje.type";
 
 interface Unidad {
   id: string;
@@ -41,10 +45,11 @@ export enum DBStore {
   REPORTES_SALIDA = "reportesSalida",
   CONTADORES = "contadores",
   REPORTES_KIMBO = "reportesKimbo",
+  REPORTES_ALMACENJE = "reportesAlmacenaje",
 }
 
 const DB_NAME = "InaCombustibleDB";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 // Variables para control de estado
 let dbInstance: IDBDatabase | null = null;
@@ -99,6 +104,7 @@ export const migrateDataFromV1ToV2 = async (): Promise<void> => {
       DBStore.CARGOS,
       DBStore.USER_ROLES,
       DBStore.ACCESOS_BY_ROL,
+      DBStore.REPORTES_ALMACENJE,
     ];
 
     for (const storeName of storesToMigrate) {
@@ -205,36 +211,103 @@ export const forceDBUpdate = async (): Promise<void> => {
   }
 };
 
-// Función para migrar datos de versión 1 a 3
-const migrateFromV1ToV3 = async (db: IDBDatabase): Promise<void> => {
-  console.log("Migrando datos de versión 1 a 3...");
+// Función para migrar datos de versión 1 a 4
+const migrateFromV1ToV4 = async (db: IDBDatabase): Promise<void> => {
+  console.log("Migrando datos de versión 1 a 4...");
 
-  // Crear store CONTADORES si no existe
-  if (!db.objectStoreNames.contains(DBStore.CONTADORES)) {
-    console.log("Creando store CONTADORES...");
-    db.createObjectStore(DBStore.CONTADORES, { keyPath: "id" });
+  // Asegurar que todos los stores necesarios existan
+  const requiredStores = [
+    DBStore.ROLES,
+    DBStore.OBRAS,
+    DBStore.CARGOS,
+    DBStore.MAQUINARIAS,
+    DBStore.USUARIOS,
+    DBStore.EMPLEADOS,
+    DBStore.ACCESOS_BY_ROL,
+    DBStore.COMBUSTIBLES,
+    DBStore.TANQUEOS_COMBUSTIBLES,
+    DBStore.RECURSOS_ACTIVOS_FIJOS,
+    DBStore.CONTADORES,
+    DBStore.REPORTES_KIMBO,
+    DBStore.REPORTES_ALMACENJE,
+    DBStore.REPORTES_INGRESO,
+    DBStore.REPORTES_SALIDA,
+  ];
+
+  for (const storeName of requiredStores) {
+    if (!db.objectStoreNames.contains(storeName)) {
+      console.log(`Creando store ${storeName}...`);
+      db.createObjectStore(storeName, { keyPath: "id" });
+    }
   }
 
-  // Crear store REPORTES_KIMBO si no existe
-  if (!db.objectStoreNames.contains(DBStore.REPORTES_KIMBO)) {
-    console.log("Creando store REPORTES_KIMBO...");
-    db.createObjectStore(DBStore.REPORTES_KIMBO, { keyPath: "id" });
-  }
-
-  console.log("Migración completada");
+  console.log("Migración de versión 1 a 4 completada");
 };
 
-// Función para migrar datos de versión 2 a 3
-const migrateFromV2ToV3 = async (db: IDBDatabase): Promise<void> => {
-  console.log("Migrando datos de versión 2 a 3...");
+// Función para migrar datos de versión 2 a 4
+const migrateFromV2ToV4 = async (db: IDBDatabase): Promise<void> => {
+  console.log("Migrando datos de versión 2 a 4...");
 
-  // Crear store REPORTES_KIMBO si no existe
-  if (!db.objectStoreNames.contains(DBStore.REPORTES_KIMBO)) {
-    console.log("Creando store REPORTES_KIMBO...");
-    db.createObjectStore(DBStore.REPORTES_KIMBO, { keyPath: "id" });
+  // Asegurar que todos los stores necesarios existan
+  const requiredStores = [
+    DBStore.ROLES,
+    DBStore.OBRAS,
+    DBStore.CARGOS,
+    DBStore.MAQUINARIAS,
+    DBStore.USUARIOS,
+    DBStore.EMPLEADOS,
+    DBStore.ACCESOS_BY_ROL,
+    DBStore.COMBUSTIBLES,
+    DBStore.TANQUEOS_COMBUSTIBLES,
+    DBStore.RECURSOS_ACTIVOS_FIJOS,
+    DBStore.CONTADORES,
+    DBStore.REPORTES_KIMBO,
+    DBStore.REPORTES_ALMACENJE,
+    DBStore.REPORTES_INGRESO,
+    DBStore.REPORTES_SALIDA,
+  ];
+
+  for (const storeName of requiredStores) {
+    if (!db.objectStoreNames.contains(storeName)) {
+      console.log(`Creando store ${storeName}...`);
+      db.createObjectStore(storeName, { keyPath: "id" });
+    }
   }
 
-  console.log("Migración completada");
+  console.log("Migración de versión 2 a 4 completada");
+};
+
+// Función para migrar datos de versión 3 a 4
+const migrateFromV3ToV4 = async (db: IDBDatabase): Promise<void> => {
+  console.log("Migrando datos de versión 3 a 4...");
+
+  // Asegurar que todos los stores necesarios existan
+  const requiredStores = [
+    DBStore.ROLES,
+    DBStore.OBRAS,
+    DBStore.CARGOS,
+    DBStore.MAQUINARIAS,
+    DBStore.USUARIOS,
+    DBStore.EMPLEADOS,
+    DBStore.ACCESOS_BY_ROL,
+    DBStore.COMBUSTIBLES,
+    DBStore.TANQUEOS_COMBUSTIBLES,
+    DBStore.RECURSOS_ACTIVOS_FIJOS,
+    DBStore.CONTADORES,
+    DBStore.REPORTES_KIMBO,
+    DBStore.REPORTES_ALMACENJE,
+    DBStore.REPORTES_INGRESO,
+    DBStore.REPORTES_SALIDA,
+  ];
+
+  for (const storeName of requiredStores) {
+    if (!db.objectStoreNames.contains(storeName)) {
+      console.log(`Creando store ${storeName}...`);
+      db.createObjectStore(storeName, { keyPath: "id" });
+    }
+  }
+
+  console.log("Migración de versión 3 a 4 completada");
 };
 
 // Función para manejar errores específicos de IndexedDB
@@ -366,14 +439,19 @@ export const initDB = async (): Promise<IDBDatabase> => {
 
       console.log(`Migrando de versión ${oldVersion} a ${newVersion}`);
 
-      // Migración específica de versión 1 a 3
+      // Migración específica de versión 1 a 4
       if (oldVersion < 2) {
-        migrateFromV1ToV3(db);
+        migrateFromV1ToV4(db);
       }
 
-      // Migración específica de versión 2 a 3
+      // Migración específica de versión 2 a 4
       if (oldVersion >= 2 && oldVersion < 3) {
-        migrateFromV2ToV3(db);
+        migrateFromV2ToV4(db);
+      }
+
+      // Migración específica de versión 3 a 4
+      if (oldVersion >= 3 && oldVersion < 4) {
+        migrateFromV3ToV4(db);
       }
 
       // Crear stores si no existen (para cualquier versión)
@@ -426,6 +504,9 @@ export const initDB = async (): Promise<IDBDatabase> => {
       }
       if (!db.objectStoreNames.contains(DBStore.REPORTES_KIMBO)) {
         db.createObjectStore(DBStore.REPORTES_KIMBO, { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains(DBStore.REPORTES_ALMACENJE)) {
+        db.createObjectStore(DBStore.REPORTES_ALMACENJE, { keyPath: "id" });
       }
     };
   });
@@ -605,10 +686,20 @@ export const getReportesKimbo = async (): Promise<Kimbo[]> => {
   return getItems<Kimbo>(DBStore.REPORTES_KIMBO);
 };
 
+export const getReportesAlmacenaje = async (): Promise<Almacenaje[]> => {
+  return getItems<Almacenaje>(DBStore.REPORTES_ALMACENJE);
+};
+
 export const getReportesKimboById = async (
   id: string
 ): Promise<KimboData | undefined> => {
   return getItemById<KimboData>(DBStore.REPORTES_KIMBO, id);
+};
+
+export const getReportesAlmacenajeById = async (
+  id: string
+): Promise<AlmacenajeData | undefined> => {
+  return getItemById<AlmacenajeData>(DBStore.REPORTES_ALMACENJE, id);
 };
 
 export const saveReportesKimbo = async (
@@ -633,6 +724,31 @@ export const saveReportesKimbo = async (
   }
 };
 
+export const saveReportesAlmacenaje = async (
+  reportesAlmacenaje: AlmacenajeData
+): Promise<void> => {
+  try {
+    const db = await initDB();
+
+    // Crear nuevo informe con contador seguro
+    const contador = await incrementarContadorSeguro(
+      DBStore.REPORTES_ALMACENJE,
+      1
+    );
+    // Crear el informe
+    const transaction = db.transaction(DBStore.REPORTES_ALMACENJE, "readwrite");
+    const reportesStore = transaction.objectStore(DBStore.REPORTES_ALMACENJE);
+
+    await reportesStore.add({
+      ...reportesAlmacenaje,
+      codigo: contador,
+    });
+  } catch (error) {
+    console.error("Error al guardar el reporte:", error);
+    throw error;
+  }
+};
+
 export const updateReportesKimbo = async (
   reportesKimbo: KimboData
 ): Promise<void> => {
@@ -647,11 +763,37 @@ export const updateReportesKimbo = async (
   }
 };
 
+export const updateReportesAlmacenaje = async (
+  reportesAlmacenaje: AlmacenajeData
+): Promise<void> => {
+  try {
+    const db = await initDB();
+    const transaction = db.transaction(DBStore.REPORTES_ALMACENJE, "readwrite");
+    const reportesStore = transaction.objectStore(DBStore.REPORTES_ALMACENJE);
+    await reportesStore.put(reportesAlmacenaje);
+  } catch (error) {
+    console.error("Error al actualizar el reporte:", error);
+    throw error;
+  }
+};
+
 export const deleteReportesKimbo = async (id: string): Promise<void> => {
   try {
     const db = await initDB();
     const transaction = db.transaction(DBStore.REPORTES_KIMBO, "readwrite");
     const reportesStore = transaction.objectStore(DBStore.REPORTES_KIMBO);
+    await reportesStore.delete(id);
+  } catch (error) {
+    console.error("Error al eliminar el reporte:", error);
+    throw error;
+  }
+};
+
+export const deleteReportesAlmacenaje = async (id: string): Promise<void> => {
+  try {
+    const db = await initDB();
+    const transaction = db.transaction(DBStore.REPORTES_ALMACENJE, "readwrite");
+    const reportesStore = transaction.objectStore(DBStore.REPORTES_ALMACENJE);
     await reportesStore.delete(id);
   } catch (error) {
     console.error("Error al eliminar el reporte:", error);

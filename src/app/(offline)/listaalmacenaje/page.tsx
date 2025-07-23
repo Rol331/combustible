@@ -1,0 +1,415 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "react-hot-toast";
+import {
+  ArrowPathIcon,
+  HomeIcon,
+  TrashIcon,
+  PencilIcon,
+  ClipboardDocumentListIcon,
+} from "@heroicons/react/24/outline";
+import Link from "next/link";
+import Button from "@/components/ui/button";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
+import {
+  DBStore,
+  deleteReportesAlmacenaje,
+  getItems,
+  saveItems,
+} from "@/lib/db/indexedDB";
+import { Usuario } from "@/types/tipos.types";
+import { Combustible } from "@/types/combustible.types";
+import { AlmacenajeData } from "../almacenaje/almacenaje.type";
+import { useSincronizarAlmacenaje } from "./useSincronizarAlmacenaje";
+
+export default function ListaAlmacenajePage() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const [reportesAlmacenaje, setReportesAlmacenaje] = useState<
+    AlmacenajeData[]
+  >([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [sincronizando, setSincronizando] = useState<string | null>(null);
+  const [archivosEliminados, setArchivosEliminados] = useState<string[]>([]);
+  const { createReporteAlmacenaje } = useSincronizarAlmacenaje();
+
+  useEffect(() => {
+    cargarInformesLocales();
+  }, []);
+
+  const cargarInformesLocales = async () => {
+    try {
+      const reportes = await getItems<AlmacenajeData>(
+        DBStore.REPORTES_ALMACENJE
+      );
+
+      setReportesAlmacenaje(
+        reportes.sort((a, b) => (b.codigo || 0) - (a.codigo || 0))
+      );
+    } catch (error) {
+      console.error("Error al cargar informes locales:", error);
+      toast.error("Error al cargar los informes guardados");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const eliminarInforme = async (id: string) => {
+    try {
+      await deleteReportesAlmacenaje(id);
+      await cargarInformesLocales();
+      toast.success("Informe eliminado correctamente");
+    } catch (error) {
+      console.error("Error al eliminar informe:", error);
+      toast.error("Error al eliminar el informe");
+    }
+  };
+
+  const editarInforme = (informe: AlmacenajeData) => {
+    router.push(`/almacenaje?edit=${informe.id}`);
+  };
+
+  const validarInformeAlmacenaje = (reporteAlmacenaje: AlmacenajeData) => {
+    try {
+      if (!reporteAlmacenaje.data.user_id) {
+        throw new Error("El usuario es requerido");
+      }
+
+      if (!reporteAlmacenaje.data.reportante_id) {
+        throw new Error("El reportante es requerido");
+      }
+
+      if (!reporteAlmacenaje.data.responsable_id) {
+        throw new Error("El responsable es requerido");
+      }
+
+      if (!reporteAlmacenaje.data.personal_id) {
+        throw new Error("El empleado recibido es requerido");
+      }
+
+      if (!reporteAlmacenaje.data.obra_id) {
+        throw new Error("La obra es requerida");
+      }
+
+      if (!reporteAlmacenaje.data.combustible_id) {
+        throw new Error("El combustible es requerido");
+      }
+
+      if (!reporteAlmacenaje.data.tanqueo_id) {
+        throw new Error("El tanqueo es requerido");
+      }
+
+      if (!reporteAlmacenaje.data.cantidad_galones) {
+        throw new Error("La cantidad de galones es requerida");
+      }
+
+      if (
+        !reporteAlmacenaje.data.imagenes_sustento ||
+        reporteAlmacenaje.data.imagenes_sustento.length === 0
+      ) {
+        throw new Error("El sustento es requerido");
+      }
+    } catch (error: any) {
+      throw new Error(error.message);
+    }
+  };
+
+  // Función auxiliar para convertir base64 a File
+  const base64ToFile = (
+    base64Data: string,
+    filename: string,
+    mimetype: string
+  ): File => {
+    try {
+      // Limpiar el base64 (remover data:image/jpeg;base64, si existe)
+      const cleanBase64 = base64Data.includes(",")
+        ? base64Data.split(",")[1]
+        : base64Data;
+
+      const byteCharacters = atob(cleanBase64);
+      const byteArrays = [];
+
+      for (let offset = 0; offset < byteCharacters.length; offset += 512) {
+        const slice = byteCharacters.slice(offset, offset + 512);
+        const byteNumbers = new Array(slice.length);
+
+        for (let i = 0; i < slice.length; i++) {
+          byteNumbers[i] = slice.charCodeAt(i);
+        }
+
+        const byteArray = new Uint8Array(byteNumbers);
+        byteArrays.push(byteArray);
+      }
+
+      const blob = new Blob(byteArrays, { type: mimetype });
+      return new File([blob], filename, { type: mimetype });
+    } catch (error) {
+      console.error("Error converting base64 to file:", error);
+      throw new Error(`Error al convertir archivo ${filename}`);
+    }
+  };
+
+  // Convertir los archivos base64 a File[]
+  const archivosFiltrados = (
+    archivos: {
+      id?: string;
+      url?: string;
+      tipo?: "imagen" | "documento";
+      file?: {
+        filename: string;
+        mimetype: string;
+        encoding: string;
+        data: string; // Base64 data
+      } | null;
+    }[]
+  ): File[] => {
+    try {
+      return (
+        archivos
+          ?.filter((archivo) => !archivosEliminados.includes(archivo.id || ""))
+          .filter((archivo) => archivo.file && archivo.file.data)
+          .map((archivo) => {
+            return base64ToFile(
+              archivo.file!.data,
+              archivo.file!.filename,
+              archivo.file!.mimetype
+            );
+          }) || []
+      );
+    } catch (error: any) {
+      throw new Error(error.message);
+    }
+  };
+
+  const sincronizarInforme = async (reporteAlmacenaje: AlmacenajeData) => {
+    if (!user) {
+      toast.error("Debe iniciar sesión para sincronizar informes");
+      router.push("/login");
+      return;
+    }
+
+    if (reporteAlmacenaje.estado === "sincronizado") {
+      toast.error("Este informe ya está sincronizado");
+      return;
+    }
+
+    setSincronizando(reporteAlmacenaje.id);
+    try {
+      validarInformeAlmacenaje(reporteAlmacenaje);
+
+      // Convertir foto_almacenaje a File
+      const fotoAlmacenajeFile = reporteAlmacenaje.data.foto_almacenaje
+        ? base64ToFile(
+            reporteAlmacenaje.data.foto_almacenaje.data,
+            reporteAlmacenaje.data.foto_almacenaje.filename,
+            "image/jpeg"
+          )
+        : null;
+
+      // Convertir imagenes_sustento a File[]
+      const imagenesSustentoFiles = archivosFiltrados(
+        reporteAlmacenaje.data.imagenes_sustento
+      );
+
+      // Convertir imagenes_incidente a File[]
+      const imagenesIncidenteFiles = archivosFiltrados(
+        reporteAlmacenaje.data.imagenes_incidentes || []
+      );
+
+      const resultado = await createReporteAlmacenaje({
+        user_id: reporteAlmacenaje.data.user_id,
+        reportante_id: reporteAlmacenaje.data.reportante_id,
+        responsable_id: reporteAlmacenaje.data.responsable_id,
+        personal_id: reporteAlmacenaje.data.personal_id,
+        obra_id: reporteAlmacenaje.data.obra_id,
+        combustible_id: reporteAlmacenaje.data.combustible_id,
+        tanqueo_id: reporteAlmacenaje.data.tanqueo_id,
+        almacenajes: reporteAlmacenaje.data.almacenajes,
+        cantidad_galones: reporteAlmacenaje.data.cantidad_galones,
+        foto_almacenaje: fotoAlmacenajeFile!,
+        imagenes_sustento: imagenesSustentoFiles,
+        imagenes_incidente: imagenesIncidenteFiles,
+        notas_incidente: reporteAlmacenaje.data.notas_incidentes,
+        fecha_inicio: reporteAlmacenaje.fecha_inicio,
+        fecha_fin: reporteAlmacenaje.fecha_fin,
+      });
+
+      if (!resultado) {
+        throw new Error("No se recibió respuesta del servidor");
+      }
+
+      const nuevosInformes = reportesAlmacenaje.map((r: AlmacenajeData) =>
+        r.id === reporteAlmacenaje.id
+          ? { ...r, estado: "sincronizado" as const }
+          : r
+      );
+
+      await saveItems(DBStore.REPORTES_ALMACENJE, nuevosInformes);
+      setReportesAlmacenaje(nuevosInformes);
+      setArchivosEliminados([]);
+
+      toast.success("Informe sincronizado correctamente");
+    } catch (error) {
+      console.error("Error al sincronizar informe:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Error al sincronizar el informe"
+      );
+    } finally {
+      setSincronizando(null);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-900 text-white">
+      <div className="max-w-md mx-auto p-3">
+        {/* Header */}
+        <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
+          <div className="flex items-center gap-1">
+            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-yellow-500 font-bold">
+              <ClipboardDocumentListIcon className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-xs font-semibold text-white">
+                Reportes de Almacenaje Guardados
+              </span>
+            </div>
+          </div>
+          <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
+            <HomeIcon className="w-4 h-4 text-gray-300" />
+          </Link>
+        </div>
+
+        {isLoading ? (
+          <div className="flex justify-center items-center h-64">
+            <LoadingSpinner size="lg" />
+          </div>
+        ) : reportesAlmacenaje.length === 0 ? (
+          <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
+            <p className="text-gray-400 text-xs">No hay informes guardados</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {reportesAlmacenaje.map((reporteAlmacenaje) => (
+              <div
+                key={reporteAlmacenaje.id}
+                className="bg-gray-800 border border-gray-800 rounded-lg p-3 shadow-sm hover:shadow-md transition-all duration-300"
+              >
+                <div className="flex flex-col space-y-2">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      {/* codigo de almacenaje */}
+                      <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
+                        <div className="w-1.5 h-1.5 bg-yellow-500 rounded-full animate-pulse mr-1.5"></div>
+                        <span className="text-xs font-bold text-gray-200 tracking-wider">
+                          {reporteAlmacenaje.codigo
+                            ? "RA" +
+                              String(reporteAlmacenaje.codigo).padStart(3, "0")
+                            : reporteAlmacenaje.id || "RAXXX"}
+                        </span>
+                      </div>
+
+                      <h3 className="text-xs font-medium text-white">
+                        Almacenajes: {reporteAlmacenaje.almacenajes.join(", ")}
+                      </h3>
+
+                      <p className="text-xs text-gray-400">
+                        {reporteAlmacenaje.reportante?.nombres}{" "}
+                        {reporteAlmacenaje.reportante?.apellidos}
+                      </p>
+
+                      <p className="text-xs text-gray-400">
+                        {new Date(
+                          reporteAlmacenaje.fecha_inicio
+                        ).toLocaleString()}
+                      </p>
+
+                      <p className="text-xs text-gray-400">
+                        {reporteAlmacenaje.combustible.nombre}:{" "}
+                        {reporteAlmacenaje.cantidad_galones} galones
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md ${
+                        reporteAlmacenaje.estado === "sincronizado"
+                          ? "bg-emerald-900/50 text-emerald-400 border border-emerald-800"
+                          : reporteAlmacenaje.estado === "error"
+                          ? "bg-red-900/50 text-red-400 border border-red-800"
+                          : "bg-yellow-900/50 text-yellow-400 border border-yellow-800"
+                      }`}
+                    >
+                      {reporteAlmacenaje.estado === "sincronizado"
+                        ? "Sincronizado"
+                        : reporteAlmacenaje.estado === "error"
+                        ? "Error"
+                        : "Pendiente"}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-gray-400 line-clamp-2">
+                    {reporteAlmacenaje.notas}
+                  </p>
+
+                  <div className="flex justify-end gap-1.5">
+                    {reporteAlmacenaje.estado !== "sincronizado" && (
+                      <Button
+                        variant="info"
+                        light
+                        size="sm"
+                        onClick={() => editarInforme(reporteAlmacenaje)}
+                        className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                      >
+                        <PencilIcon className="w-3.5 h-3.5" />
+                        <span>Editar</span>
+                      </Button>
+                    )}
+                    {reporteAlmacenaje.estado === "pendiente" && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => sincronizarInforme(reporteAlmacenaje)}
+                        disabled={
+                          sincronizando === reporteAlmacenaje.id || !user
+                        }
+                        className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 cursor-pointer"
+                      >
+                        {sincronizando === reporteAlmacenaje.id ? (
+                          <>
+                            <LoadingSpinner size="sm" />
+                            <span>Sincronizando...</span>
+                          </>
+                        ) : !user ? (
+                          <>
+                            <span>Iniciar sesión para sincronizar</span>
+                          </>
+                        ) : (
+                          <>
+                            <ArrowPathIcon className="w-3.5 h-3.5" />
+                            <span>Sincronizar</span>
+                          </>
+                        )}
+                      </Button>
+                    )}
+                    <Button
+                      variant="danger"
+                      light
+                      size="sm"
+                      onClick={() => eliminarInforme(reporteAlmacenaje.id)}
+                      className="p-1.5 bg-gray-900 text-red-400 hover:bg-gray-700 cursor-pointer"
+                    >
+                      <TrashIcon className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -17,6 +17,7 @@ const CREATE_REPORTE_INGRESO_COMBUSTIBLE = `
     $tipo_guia_remision: TipoGuiaRemisionIC
     $guia_remision: Upload
     $tanqueo_id: String!
+    $obra_id: String!
   ) {
     addIngresoCombustible(
       user_id: $user_id
@@ -32,6 +33,7 @@ const CREATE_REPORTE_INGRESO_COMBUSTIBLE = `
       tipo_guia_remision: $tipo_guia_remision
       guia_remision: $guia_remision
       tanqueo_id: $tanqueo_id
+      obra_id: $obra_id
     ) {
      id
     }
@@ -120,8 +122,6 @@ export const useSincronizarIngreso = () => {
   const createReporteIngresoCombustible = async (
     reporteIngreso: IngresoCombustibleInput
   ) => {
-    console.log({ reporteIngreso });
-
     try {
       const token = getCookie("auth_token");
       if (!token) {

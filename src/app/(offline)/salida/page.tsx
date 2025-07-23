@@ -15,7 +15,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   DBStore,
   getCombustibles,
-  getContadorById,
   getEmpleados,
   getMaquinarias,
   getObras,
@@ -166,6 +165,16 @@ function SalidaForm() {
     imagenesIncidentes.length < 1 ? true : false
   );
 
+  // Estado para el modal de vista previa
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [showSustentoModal, setShowSustentoModal] = useState(false);
+  const [showIncidentesModal, setShowIncidentesModal] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<{
+    src: string;
+    filename: string;
+    size?: number;
+  } | null>(null);
+
   // Manejar la hidratación del lado del cliente
   useEffect(() => {
     setIsClient(true);
@@ -192,7 +201,9 @@ function SalidaForm() {
           getRecursosActivoFijo(),
         ]);
 
-        setCombustibles(combustiblesData);
+        setCombustibles(
+          combustiblesData.filter((c) => c.id !== "68801e2a55488678d8103803")
+        );
         setTanqueosCombustibles(tanqueosCombustiblesData);
         setUsuarios(usuariosData);
         setEmpleados(empleadosData);
@@ -1799,121 +1810,273 @@ function SalidaForm() {
               <label className="block text-sm font-medium text-zinc-200 pt-2">
                 Foto del Equipo {!enviarHorometro ? "(*)" : ""}
               </label>
-              {/* Foto del Equipo Adjunto */}
               <div className="mt-2">
-                <div
-                  className={`relative bg-gray-800 border-2 border-dashed rounded-lg p-4 transition-all duration-300 hover:border-blue-500 hover:bg-gray-750 focus-within:border-blue-500 focus-within:bg-gray-750 ${
-                    hasSubmitted && !enviarHorometro && errores.fotoEquipo
-                      ? "!border-red-500 hover:!border-red-400"
-                      : "border-zinc-600"
-                  }`}
-                >
-                  <input
-                    type="file"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        const file = e.target.files[0];
-                        if (validateFile(file)) {
-                          setFotoEquipo(file);
-                          // Convertir archivo a base64 y guardar en estado
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            const base64Data = reader.result as string;
-                            if (base64Data) {
-                              setSalidaCombustible({
-                                ...salidaCombustible,
-                                foto_equipo: {
-                                  filename: file.name,
-                                  data: base64Data,
-                                },
-                              });
-                              // Validar en tiempo real
-                              setErrores((prev: any) => ({
-                                ...prev,
-                                fotoEquipo: undefined,
-                              }));
-                            }
-                          };
-                          reader.readAsDataURL(file);
-                        }
-                      } else {
-                        // Si no hay archivo seleccionado, limpiar el estado
-                        setFotoEquipo(null);
-                        setSalidaCombustible({
-                          ...salidaCombustible,
-                          foto_equipo: "",
-                        });
-                        // Validar en tiempo real
-                        setErrores((prev: any) => ({
-                          ...prev,
-                          fotoEquipo: "Adjunte la foto del equipo",
-                        }));
-                      }
-                    }}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    accept="image/*"
-                  />
-                  <div className="flex items-center justify-center gap-2 text-zinc-400">
-                    <PaperClipIcon className="w-5 h-5" />
-                    <span className="text-sm font-medium">
-                      {fotoEquipo
-                        ? fotoEquipo.name
-                        : fotoEquipoOriginal
-                        ? fotoEquipoOriginal.filename
-                        : typeof salidaCombustible.foto_equipo === "object" &&
-                          salidaCombustible.foto_equipo !== null
-                        ? (
-                            salidaCombustible.foto_equipo as {
-                              filename: string;
-                              data: string;
-                            }
-                          ).filename
-                        : "Haz clic para seleccionar archivo"}
-                    </span>
-                  </div>
-                  {(fotoEquipo ||
-                    fotoEquipoOriginal ||
-                    (typeof salidaCombustible.foto_equipo === "object" &&
-                      salidaCombustible.foto_equipo !== null)) && (
-                    <div className="mt-2 p-2 bg-gray-900 rounded border border-zinc-700 flex items-center justify-between">
-                      <span className="text-xs text-zinc-300 flex items-center gap-1">
-                        <DocumentIcon className="w-3 h-3" />
-                        {fotoEquipo
-                          ? fotoEquipo.name
-                          : fotoEquipoOriginal
-                          ? fotoEquipoOriginal.filename
-                          : typeof salidaCombustible.foto_equipo === "object" &&
-                            salidaCombustible.foto_equipo !== null
-                          ? (
-                              salidaCombustible.foto_equipo as {
-                                filename: string;
-                                data: string;
+                {/* Vista previa de archivo existente */}
+                {(fotoEquipo ||
+                  fotoEquipoOriginal ||
+                  (typeof salidaCombustible.foto_equipo === "object" &&
+                    salidaCombustible.foto_equipo !== null)) && (
+                  <div className="mb-3 p-3 bg-gray-800 border border-zinc-700 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        {/* Miniatura */}
+                        <div
+                          className="relative w-12 h-12 bg-gray-900 rounded overflow-hidden border border-zinc-600 cursor-pointer hover:opacity-80 transition-opacity"
+                          onClick={() => setShowImageModal(true)}
+                        >
+                          {fotoEquipo ? (
+                            <Image
+                              src={
+                                (fotoEquipo as any).base64Data ||
+                                URL.createObjectURL(fotoEquipo)
                               }
-                            ).filename
-                          : "Archivo de foto del equipo"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFotoEquipo(null);
-                          setFotoEquipoOriginal(null);
-                          setSalidaCombustible({
-                            ...salidaCombustible,
-                            foto_equipo: "",
-                          });
-                          // Validar en tiempo real
-                          setErrores((prev: any) => ({
-                            ...prev,
-                            fotoEquipo: "Adjunte la foto del equipo",
-                          }));
+                              alt="Vista previa del equipo"
+                              fill
+                              className="object-cover"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.src = "/placeholder-image.png";
+                              }}
+                            />
+                          ) : fotoEquipoOriginal ? (
+                            <Image
+                              src={fotoEquipoOriginal.data}
+                              alt="Vista previa del equipo"
+                              fill
+                              className="object-cover"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.src = "/placeholder-image.png";
+                              }}
+                            />
+                          ) : typeof salidaCombustible.foto_equipo ===
+                              "object" &&
+                            salidaCombustible.foto_equipo !== null ? (
+                            <Image
+                              src={
+                                (
+                                  salidaCombustible.foto_equipo as {
+                                    filename: string;
+                                    data: string;
+                                  }
+                                ).data
+                              }
+                              alt="Vista previa del equipo"
+                              fill
+                              className="object-cover"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.src = "/placeholder-image.png";
+                              }}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                              <DocumentIcon className="w-5 h-5" />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Información del archivo */}
+                        <div className="flex-1 min-w-0 max-w-[200px]">
+                          <p className="text-sm font-semibold text-white truncate">
+                            {fotoEquipo
+                              ? fotoEquipo.name
+                              : fotoEquipoOriginal
+                              ? fotoEquipoOriginal.filename
+                              : typeof salidaCombustible.foto_equipo ===
+                                  "object" &&
+                                salidaCombustible.foto_equipo !== null
+                              ? (
+                                  salidaCombustible.foto_equipo as {
+                                    filename: string;
+                                    data: string;
+                                  }
+                                ).filename
+                              : "Archivo de foto del equipo"}
+                          </p>
+                          <p className="text-xs text-zinc-400 truncate">
+                            {fotoEquipo
+                              ? "Archivo seleccionado"
+                              : "Foto existente"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Botones de acción */}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowImageModal(true)}
+                          className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                          title="Ver imagen"
+                        >
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                            />
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            // Simular clic en el input de archivo para cambiar
+                            const fileInput = document.createElement("input");
+                            fileInput.type = "file";
+                            fileInput.accept = "image/*";
+                            fileInput.onchange = (e) => {
+                              const target = e.target as HTMLInputElement;
+                              if (target.files && target.files[0]) {
+                                const file = target.files[0];
+                                if (validateFile(file)) {
+                                  setFotoEquipo(file);
+                                  // Convertir archivo a base64 y guardar en estado
+                                  const reader = new FileReader();
+                                  reader.onload = () => {
+                                    const base64Data = reader.result as string;
+                                    if (base64Data) {
+                                      setSalidaCombustible({
+                                        ...salidaCombustible,
+                                        foto_equipo: {
+                                          filename: file.name,
+                                          data: base64Data,
+                                        },
+                                      });
+                                      // Validar en tiempo real
+                                      setErrores((prev: any) => ({
+                                        ...prev,
+                                        fotoEquipo: undefined,
+                                      }));
+                                    }
+                                  };
+                                  reader.readAsDataURL(file);
+                                }
+                              }
+                            };
+                            fileInput.click();
+                          }}
+                          className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                          title="Cambiar archivo"
+                        >
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                            />
+                          </svg>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFotoEquipo(null);
+                            setFotoEquipoOriginal(null);
+                            setSalidaCombustible({
+                              ...salidaCombustible,
+                              foto_equipo: "",
+                            });
+                            // Validar en tiempo real
+                            setErrores((prev: any) => ({
+                              ...prev,
+                              fotoEquipo: "Adjunte la foto del equipo",
+                            }));
+                          }}
+                          className="text-red-400 hover:text-red-300 transition-colors p-1.5 rounded hover:bg-red-900/20 cursor-pointer"
+                          title="Eliminar archivo"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Área de selección de archivo - solo se muestra cuando NO hay archivo */}
+                {!fotoEquipo &&
+                  !fotoEquipoOriginal &&
+                  !(
+                    typeof salidaCombustible.foto_equipo === "object" &&
+                    salidaCombustible.foto_equipo !== null
+                  ) && (
+                    <div
+                      className={`relative bg-gray-800 border-2 border-dashed rounded-lg p-4 transition-all duration-300 hover:border-blue-500 hover:bg-gray-750 focus-within:border-blue-500 focus-within:bg-gray-750 ${
+                        hasSubmitted && !enviarHorometro && errores.fotoEquipo
+                          ? "!border-red-500 hover:!border-red-400"
+                          : "border-zinc-600"
+                      }`}
+                    >
+                      <input
+                        type="file"
+                        onChange={(e) => {
+                          if (e.target.files && e.target.files[0]) {
+                            const file = e.target.files[0];
+                            if (validateFile(file)) {
+                              setFotoEquipo(file);
+                              // Convertir archivo a base64 y guardar en estado
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                const base64Data = reader.result as string;
+                                if (base64Data) {
+                                  setSalidaCombustible({
+                                    ...salidaCombustible,
+                                    foto_equipo: {
+                                      filename: file.name,
+                                      data: base64Data,
+                                    },
+                                  });
+                                  // Validar en tiempo real
+                                  setErrores((prev: any) => ({
+                                    ...prev,
+                                    fotoEquipo: undefined,
+                                  }));
+                                }
+                              };
+                              reader.readAsDataURL(file);
+                            }
+                          } else {
+                            // Si no hay archivo seleccionado, limpiar el estado
+                            setFotoEquipo(null);
+                            setSalidaCombustible({
+                              ...salidaCombustible,
+                              foto_equipo: "",
+                            });
+                            // Validar en tiempo real
+                            setErrores((prev: any) => ({
+                              ...prev,
+                              fotoEquipo: "Adjunte la foto del equipo",
+                            }));
+                          }
                         }}
-                        className="text-red-400 hover:text-red-300 transition-colors"
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                      </button>
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                        accept="image/*"
+                      />
+                      <div className="flex items-center justify-center gap-2 text-zinc-400">
+                        <PaperClipIcon className="w-5 h-5" />
+                        <span className="text-sm font-medium">
+                          Haz clic para seleccionar archivo
+                        </span>
+                      </div>
                     </div>
                   )}
-                </div>
                 {hasSubmitted && !enviarHorometro && errores.fotoEquipo && (
                   <p className="text-xs text-red-400 mt-1">
                     {errores.fotoEquipo}
@@ -1999,20 +2162,88 @@ function SalidaForm() {
                           ) : (
                             <DocumentIcon className="w-5 h-5 text-zinc-400" />
                           )}
-                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                          <span className="text-xs text-zinc-300 truncate max-w-[200px]">
                             {file.filename}
                           </span>
                         </div>
-                        <Button
-                          variant="danger"
-                          light
-                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                          onClick={() =>
-                            removeFile(index, true, file.id, "sustento")
-                          }
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          {file.tipo === "imagen" ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedImage({
+                                  src: file.originalFile?.data || "",
+                                  filename: file.filename,
+                                });
+                                setShowSustentoModal(true);
+                              }}
+                              className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                              title="Ver imagen"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                />
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                />
+                              </svg>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (file.originalFile?.data) {
+                                  const link = document.createElement("a");
+                                  link.href = file.originalFile.data;
+                                  link.download = file.filename;
+                                  link.target = "_blank";
+                                  document.body.appendChild(link);
+                                  link.click();
+                                  document.body.removeChild(link);
+                                }
+                              }}
+                              className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                              title="Descargar archivo"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                />
+                              </svg>
+                            </button>
+                          )}
+                          <Button
+                            variant="danger"
+                            light
+                            className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
+                            onClick={() =>
+                              removeFile(index, true, file.id, "sustento")
+                            }
+                            title="Eliminar archivo"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
 
@@ -2040,20 +2271,87 @@ function SalidaForm() {
                           ) : (
                             <DocumentIcon className="w-5 h-5 text-zinc-400" />
                           )}
-                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                          <span className="text-xs text-zinc-300 truncate max-w-[200px]">
                             {file.name}
                           </span>
                         </div>
-                        <Button
-                          variant="danger"
-                          light
-                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                          onClick={() =>
-                            removeFile(index, false, undefined, "sustento")
-                          }
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          {file.type.startsWith("image/") ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedImage({
+                                  src: (file as any).base64Data,
+                                  filename: file.name,
+                                  size: file.size,
+                                });
+                                setShowSustentoModal(true);
+                              }}
+                              className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                              title="Ver imagen"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                />
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                />
+                              </svg>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const link = document.createElement("a");
+                                link.href = (file as any).base64Data;
+                                link.download = file.name;
+                                link.target = "_blank";
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                              }}
+                              className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                              title="Descargar archivo"
+                            >
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                />
+                              </svg>
+                            </button>
+                          )}
+                          <Button
+                            variant="danger"
+                            light
+                            className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
+                            onClick={() =>
+                              removeFile(index, false, undefined, "sustento")
+                            }
+                            title="Eliminar archivo"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -2079,7 +2377,7 @@ function SalidaForm() {
                 onChange={() => {
                   const newValue = !enviarIncidentes;
                   setEnviarIncidentes(newValue);
-                  setNoIncidentes(!noIncidentes);
+                  setNoIncidentes(true);
 
                   // Si se desmarca el checkbox, limpiar los campos de incidentes
                   if (!newValue) {
@@ -2245,18 +2543,86 @@ function SalidaForm() {
                               ) : (
                                 <DocumentIcon className="w-5 h-5 text-zinc-400" />
                               )}
-                              <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                              <span className="text-xs text-zinc-300 truncate max-w-[200px]">
                                 {file.filename}
                               </span>
                             </div>
-                            <Button
-                              variant="danger"
-                              light
-                              className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                              onClick={() => removeFile(index, true, file.id)}
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              {file.tipo === "imagen" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedImage({
+                                      src: file.originalFile?.data || "",
+                                      filename: file.filename,
+                                    });
+                                    setShowIncidentesModal(true);
+                                  }}
+                                  className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                                  title="Ver imagen"
+                                >
+                                  <svg
+                                    className="w-4 h-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                    />
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                    />
+                                  </svg>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (file.originalFile?.data) {
+                                      const link = document.createElement("a");
+                                      link.href = file.originalFile.data;
+                                      link.download = file.filename;
+                                      link.target = "_blank";
+                                      document.body.appendChild(link);
+                                      link.click();
+                                      document.body.removeChild(link);
+                                    }
+                                  }}
+                                  className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                                  title="Descargar archivo"
+                                >
+                                  <svg
+                                    className="w-4 h-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                    />
+                                  </svg>
+                                </button>
+                              )}
+                              <Button
+                                variant="danger"
+                                light
+                                className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
+                                onClick={() => removeFile(index, true, file.id)}
+                                title="Eliminar archivo"
+                              >
+                                <TrashIcon className="w-4 h-4" />
+                              </Button>
+                            </div>
                           </div>
                         ))}
 
@@ -2285,18 +2651,85 @@ function SalidaForm() {
                               ) : (
                                 <DocumentIcon className="w-5 h-5 text-zinc-400" />
                               )}
-                              <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                              <span className="text-xs text-zinc-300 truncate max-w-[200px]">
                                 {file.name}
                               </span>
                             </div>
-                            <Button
-                              variant="danger"
-                              light
-                              className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                              onClick={() => removeFile(index)}
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              {file.type.startsWith("image/") ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedImage({
+                                      src: (file as any).base64Data,
+                                      filename: file.name,
+                                      size: file.size,
+                                    });
+                                    setShowIncidentesModal(true);
+                                  }}
+                                  className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                                  title="Ver imagen"
+                                >
+                                  <svg
+                                    className="w-4 h-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                    />
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                    />
+                                  </svg>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const link = document.createElement("a");
+                                    link.href = (file as any).base64Data;
+                                    link.download = file.name;
+                                    link.target = "_blank";
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    document.body.removeChild(link);
+                                  }}
+                                  className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                                  title="Descargar archivo"
+                                >
+                                  <svg
+                                    className="w-4 h-4"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                    />
+                                  </svg>
+                                </button>
+                              )}
+                              <Button
+                                variant="danger"
+                                light
+                                className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
+                                onClick={() => removeFile(index)}
+                                title="Eliminar archivo"
+                              >
+                                <TrashIcon className="w-4 h-4" />
+                              </Button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -2334,6 +2767,219 @@ function SalidaForm() {
           </Button>
         </div>
       </form>
+
+      {/* Modal de vista previa en pantalla completa */}
+      {showImageModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4">
+          <div className="relative w-full h-full flex items-center justify-center">
+            {/* Botón de cerrar */}
+            <button
+              onClick={() => setShowImageModal(false)}
+              className="absolute top-4 right-4 z-10 bg-gray-900 bg-opacity-75 text-white p-2 rounded-full hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+
+            {/* Imagen en pantalla completa */}
+            <div className="relative w-full h-full flex items-center justify-center">
+              {fotoEquipo ? (
+                <Image
+                  src={
+                    (fotoEquipo as any).base64Data ||
+                    URL.createObjectURL(fotoEquipo)
+                  }
+                  alt="Vista previa del equipo"
+                  fill
+                  className="object-contain"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    target.src = "/placeholder-image.png";
+                  }}
+                />
+              ) : fotoEquipoOriginal ? (
+                <Image
+                  src={fotoEquipoOriginal.data}
+                  alt="Vista previa del equipo"
+                  fill
+                  className="object-contain"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    target.src = "/placeholder-image.png";
+                  }}
+                />
+              ) : typeof salidaCombustible.foto_equipo === "object" &&
+                salidaCombustible.foto_equipo !== null ? (
+                <Image
+                  src={
+                    (
+                      salidaCombustible.foto_equipo as {
+                        filename: string;
+                        data: string;
+                      }
+                    ).data
+                  }
+                  alt="Vista previa del equipo"
+                  fill
+                  className="object-contain"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    target.src = "/placeholder-image.png";
+                  }}
+                />
+              ) : (
+                <div className="text-center text-white">
+                  <DocumentIcon className="w-24 h-24 mx-auto mb-4 opacity-50" />
+                  <p className="text-lg">No hay imagen disponible</p>
+                </div>
+              )}
+            </div>
+
+            {/* Información de la imagen */}
+            <div className="absolute bottom-4 left-4 right-4 bg-gray-900 bg-opacity-75 text-white p-3 rounded-lg">
+              <p className="text-sm font-medium">
+                {fotoEquipo
+                  ? fotoEquipo.name
+                  : fotoEquipoOriginal
+                  ? fotoEquipoOriginal.filename
+                  : typeof salidaCombustible.foto_equipo === "object" &&
+                    salidaCombustible.foto_equipo !== null
+                  ? (
+                      salidaCombustible.foto_equipo as {
+                        filename: string;
+                        data: string;
+                      }
+                    ).filename
+                  : "Archivo de foto del equipo"}
+              </p>
+              {fotoEquipo && (
+                <p className="text-xs text-gray-300">
+                  {(fotoEquipo.size / 1024 / 1024).toFixed(2)} MB
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de vista previa para archivos de sustento */}
+      {showSustentoModal && selectedImage && (
+        <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4">
+          <div className="relative w-full h-full flex items-center justify-center">
+            {/* Botón de cerrar */}
+            <button
+              onClick={() => {
+                setShowSustentoModal(false);
+                setSelectedImage(null);
+              }}
+              className="absolute top-4 right-4 z-10 bg-gray-900 bg-opacity-75 text-white p-2 rounded-full hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+
+            {/* Imagen en pantalla completa */}
+            <div className="relative w-full h-full flex items-center justify-center">
+              <Image
+                src={selectedImage.src}
+                alt={selectedImage.filename}
+                fill
+                className="object-contain"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  target.src = "/placeholder-image.png";
+                }}
+              />
+            </div>
+
+            {/* Información de la imagen */}
+            <div className="absolute bottom-4 left-4 right-4 bg-gray-900 bg-opacity-75 text-white p-3 rounded-lg">
+              <p className="text-sm font-medium">{selectedImage.filename}</p>
+              {selectedImage.size && (
+                <p className="text-xs text-gray-300">
+                  {(selectedImage.size / 1024 / 1024).toFixed(2)} MB
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de vista previa para archivos de incidentes */}
+      {showIncidentesModal && selectedImage && (
+        <div className="fixed inset-0 bg-black bg-opacity-90 z-50 flex items-center justify-center p-4">
+          <div className="relative w-full h-full flex items-center justify-center">
+            {/* Botón de cerrar */}
+            <button
+              onClick={() => {
+                setShowIncidentesModal(false);
+                setSelectedImage(null);
+              }}
+              className="absolute top-4 right-4 z-10 bg-gray-900 bg-opacity-75 text-white p-2 rounded-full hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              <svg
+                className="w-6 h-6"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+
+            {/* Imagen en pantalla completa */}
+            <div className="relative w-full h-full flex items-center justify-center">
+              <Image
+                src={selectedImage.src}
+                alt={selectedImage.filename}
+                fill
+                className="object-contain"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  target.src = "/placeholder-image.png";
+                }}
+              />
+            </div>
+
+            {/* Información de la imagen */}
+            <div className="absolute bottom-4 left-4 right-4 bg-gray-900 bg-opacity-75 text-white p-3 rounded-lg">
+              <p className="text-sm font-medium">{selectedImage.filename}</p>
+              {selectedImage.size && (
+                <p className="text-xs text-gray-300">
+                  {(selectedImage.size / 1024 / 1024).toFixed(2)} MB
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

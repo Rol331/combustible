@@ -10,6 +10,7 @@ export interface IngresoCombustibleInput {
   fecha_creacion?: string;
   fecha_inicio?: string;
   fecha_fin?: string;
+  obra_id: string;
   guia_remision:
     | string
     | {

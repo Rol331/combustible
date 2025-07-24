@@ -4,6 +4,7 @@ import "@/styles/globals.css";
 import { Providers } from "@/context/Providers";
 import { registerServiceWorker } from "@/lib/sw-register";
 import { forceUpdateForOldClients } from "@/lib/force-update";
+import { fixLocalUrls, checkUrlsConfiguration } from "@/lib/url-fix";
 // import OfflineRedirect from "@/components/OfflineRedirect";
 
 const inter = Inter({
@@ -63,6 +64,14 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              // Verificar configuración de URLs
+              (function() {
+                ${fixLocalUrls.toString()}
+                ${checkUrlsConfiguration.toString()}
+                fixLocalUrls();
+                checkUrlsConfiguration();
+              })();
+              
               // Forzar actualización para clientes antiguos
               (async function() {
                 ${forceUpdateForOldClients.toString()}

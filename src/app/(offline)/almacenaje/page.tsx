@@ -10,6 +10,7 @@ import {
   DocumentIcon,
   HomeIcon,
   FireIcon,
+  ArchiveBoxIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -930,8 +931,8 @@ function AlmacenajeForm() {
       {/* Header */}
       <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300 w-full max-w-xl mb-4">
         <div className="flex items-center gap-1">
-          <div className="bg-gray-800 px-2 py-0.5 rounded-md text-blue-500 font-bold">
-            <FireIcon className="h-5 w-5" />
+          <div className="bg-gray-800 px-2 py-0.5 rounded-md text-yellow-500 font-bold">
+            <ArchiveBoxIcon className="h-5 w-5" />
           </div>
           <div>
             <span className="text-xs font-semibold text-white">
@@ -946,7 +947,7 @@ function AlmacenajeForm() {
               {/* codigo de almacenaje de combustible */}
               <div className="bg-gradient-to-r from-gray-800 to-gray-900 px-3 py-1.5 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm">
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                  <div className="w-2 h-2 bg-yellow-500 rounded-full animate-pulse"></div>
                   <span className="text-xs font-bold text-gray-200 tracking-wider">
                     {almacenajeCombustible?.codigo
                       ? "RA" +

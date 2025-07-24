@@ -974,6 +974,7 @@ function SalidaForm() {
 
       setEnviarIncidentes(reporteSalida.data?.notas?.trim() ? true : false);
       setEnviarHorometro(reporteSalida.data?.horometro ? true : false);
+      setIsEquipoNuevo(reporteSalida.data?.nombre_equipo_nuevo ? true : false);
 
       setSalidaCombustible({
         ...reporteSalida.data,
@@ -1681,7 +1682,13 @@ function SalidaForm() {
               />
               <button
                 type="button"
-                onClick={() => setIsEquipoNuevo(false)}
+                onClick={() => {
+                  setIsEquipoNuevo(false);
+                  setSalidaCombustible({
+                    ...salidaCombustible,
+                    nombre_equipo_nuevo: "",
+                  });
+                }}
                 className="text-red-400 hover:bg-red-900/30 rounded-full p-1 transition"
               >
                 <TrashIcon className="w-5 h-5" />

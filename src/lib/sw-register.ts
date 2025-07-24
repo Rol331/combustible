@@ -1,6 +1,21 @@
 export function registerServiceWorker() {
   if (typeof window !== "undefined" && "serviceWorker" in navigator) {
     window.addEventListener("load", () => {
+      // Limpiar caches antiguos al cargar
+      if ("caches" in window) {
+        caches.keys().then((cacheNames) => {
+          cacheNames.forEach((cacheName) => {
+            if (
+              cacheName.includes("inacombustible-cache-v") &&
+              !cacheName.includes("v25")
+            ) {
+              console.log("Eliminando cache antiguo:", cacheName);
+              caches.delete(cacheName);
+            }
+          });
+        });
+      }
+
       navigator.serviceWorker
         .register("/sw.js", {
           scope: "/",
@@ -8,6 +23,13 @@ export function registerServiceWorker() {
         })
         .then((registration) => {
           console.log("SW registrado exitosamente:", registration);
+
+          // Forzar actualización inmediata para clientes antiguos
+          if (registration.waiting) {
+            console.log("Forzando actualización del SW para cliente antiguo");
+            registration.waiting.postMessage({ type: "SKIP_WAITING" });
+            window.location.reload();
+          }
 
           // Verificar actualizaciones
           registration.addEventListener("updatefound", () => {

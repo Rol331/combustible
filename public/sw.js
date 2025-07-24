@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v24";
-const API_CACHE_NAME = "inacombustible-api-cache-v24";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v24";
+const CACHE_NAME = "inacombustible-cache-v25";
+const API_CACHE_NAME = "inacombustible-api-cache-v25";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v25";
 
 // URLs a cachear - incluyendo explícitamente archivos CSS
 const urlsToCache = [
@@ -44,7 +44,7 @@ const offlineRoutes = [
 
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
-  console.log("Iniciando instalación del Service Worker v24");
+  console.log("Iniciando instalación del Service Worker v25");
 
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -207,7 +207,7 @@ self.addEventListener("fetch", (event) => {
 
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
-  console.log("Service Worker activado v24");
+  console.log("Service Worker activado v25");
 
   event.waitUntil(
     caches.keys().then((cacheNames) => {
@@ -231,6 +231,11 @@ self.addEventListener("activate", (event) => {
 
 // Manejar mensajes del cliente
 self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    console.log("Recibido SKIP_WAITING, tomando control inmediatamente");
+    self.skipWaiting();
+  }
+
   if (event.data && event.data.type === "CLEAR_CACHE") {
     event.waitUntil(
       caches.keys().then((cacheNames) => {

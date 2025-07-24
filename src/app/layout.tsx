@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "@/styles/globals.css";
 import { Providers } from "@/context/Providers";
 import { registerServiceWorker } from "@/lib/sw-register";
+import { forceUpdateForOldClients } from "@/lib/force-update";
 // import OfflineRedirect from "@/components/OfflineRedirect";
 
 const inter = Inter({
@@ -59,6 +60,17 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <Providers>{children}</Providers>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              // Forzar actualización para clientes antiguos
+              (async function() {
+                ${forceUpdateForOldClients.toString()}
+                await forceUpdateForOldClients();
+              })();
+            `,
+          }}
+        />
       </body>
     </html>
   );

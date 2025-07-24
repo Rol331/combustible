@@ -2907,7 +2907,7 @@ function SalidaForm() {
               </svg>
             </button>
 
-            {/* Imagen en pantalla completa  --*/}
+            {/* Imagen en pantalla completa*/}
             <div className="relative w-full h-full flex items-center justify-center">
               <Image
                 src={selectedImage.src}

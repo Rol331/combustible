@@ -936,7 +936,7 @@ function IngresoForm() {
     try {
       if (!reporteIngresoId) {
         console.error("No se proporcionó ID de informe para editar");
-        router.push("/listainforme");
+        router.push("/listaingreso");
         return;
       }
 
@@ -956,13 +956,13 @@ function IngresoForm() {
       if (!reporteIngreso) {
         console.error("No se encontró el informe con ID:", reporteIngresoId);
         toast.error("No se encontró el informe a editar");
-        router.push("/listainforme");
+        router.push("/listaingreso");
         return;
       }
 
       if (reporteIngreso.estado === "sincronizado") {
         toast.error("No se puede editar un informe ya sincronizado");
-        router.push("/listainforme");
+        router.push("/listaingreso");
         return;
       }
 

@@ -1,5 +1,5 @@
 const CACHE_NAME = "inacombustible-cache-v25";
-const API_CACHE_NAME = "inacombustible-api-cache-v25";
+const API_CACHE_NAME = "inacombustible-api-cache-v26";
 const DATA_CACHE_NAME = "inacombustible-data-cache-v25";
 
 // URLs a cachear - incluyendo explícitamente archivos CSS

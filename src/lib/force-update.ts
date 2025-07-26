@@ -7,8 +7,10 @@ export async function forceUpdateForOldClients() {
     caches.keys().then((cacheNames) => {
       cacheNames.forEach((cacheName) => {
         if (
-          cacheName.includes("inacombustible-cache-v") &&
-          !cacheName.includes("v25")
+          (cacheName.includes("inacombustible-cache-v") &&
+            !cacheName.includes("v25")) ||
+          (cacheName.includes("inacombustible-api-cache-v") &&
+            !cacheName.includes("v26"))
         ) {
           caches.delete(cacheName);
         }

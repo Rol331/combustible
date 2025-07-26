@@ -47,8 +47,44 @@ export default function ListaSalidaPage() {
   const [archivosEliminados, setArchivosEliminados] = useState<string[]>([]);
   const { createReporteSalidaCombustible } = useSincronizarSalida();
 
+  // Estado para manejar mensajes de sincronización por ID con timestamp
+  const [mensajesSincronizacion, setMensajesSincronizacion] = useState<
+    Map<
+      string,
+      {
+        messageError?: string;
+        messageSuccess?: string;
+        timestamp: number;
+      }
+    >
+  >(new Map());
+
+  // Estado para manejar el loading de sincronización por ID
+  const [loadingSincronizacion, setLoadingSincronizacion] = useState<
+    Set<string>
+  >(new Set());
+
   useEffect(() => {
     cargarInformesLocales();
+  }, []);
+
+  // Limpiar mensajes de sincronización después de 8 segundos
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setMensajesSincronizacion((prev) => {
+        const newMap = new Map(prev);
+        const currentTime = Date.now();
+        // Limpiar mensajes que tengan más de 6 segundos
+        for (const [key, value] of newMap.entries()) {
+          if (currentTime - value.timestamp > 6000) {
+            newMap.delete(key);
+          }
+        }
+        return newMap;
+      });
+    }, 1000); // Verificar cada segundo
+
+    return () => clearInterval(interval);
   }, []);
 
   const cargarInformesLocales = async () => {
@@ -70,9 +106,16 @@ export default function ListaSalidaPage() {
 
   const eliminarInforme = async (id: string) => {
     try {
-      const nuevosInformes = reportesSalida.filter((r) => r.id !== id);
+      // Obtener el estado más reciente de la base de datos antes de eliminar
+      const reportesActuales = await getItems<ReporteSalidaLocal>(
+        DBStore.REPORTES_SALIDA
+      );
+
+      const nuevosInformes = reportesActuales.filter((r) => r.id !== id);
       await saveItems(DBStore.REPORTES_SALIDA, nuevosInformes);
-      setReportesSalida(nuevosInformes);
+      setReportesSalida(
+        nuevosInformes.sort((a, b) => (b.codigo || 0) - (a.codigo || 0))
+      );
       toast.success("Informe eliminado correctamente");
     } catch (error) {
       console.error("Error al eliminar informe:", error);
@@ -218,7 +261,21 @@ export default function ListaSalidaPage() {
       return;
     }
 
-    setSincronizando(reporteSalida.id);
+    // setSincronizando(reporteSalida.id);
+
+    setLoadingSincronizacion((prev) => {
+      const newSet = new Set(prev);
+      newSet.add(reporteSalida.id);
+      return newSet;
+    });
+
+    // Limpiar mensajes anteriores para este informe
+    setMensajesSincronizacion((prev) => {
+      const newMap = new Map(prev);
+      newMap.delete(reporteSalida.id);
+      return newMap;
+    });
+
     try {
       validarInformeSalida(reporteSalida.data);
 
@@ -269,27 +326,64 @@ export default function ListaSalidaPage() {
         throw new Error("No se recibió respuesta del servidor");
       }
 
-      const nuevosInformes = reportesSalida.map((r) =>
+      // Obtener el estado más reciente de la base de datos antes de actualizar
+      const reportesActuales = await getItems<ReporteSalidaLocal>(
+        DBStore.REPORTES_SALIDA
+      );
+
+      const nuevosInformes = reportesActuales.map((r) =>
         r.id === reporteSalida.id
           ? { ...r, estado: "sincronizado" as const }
           : r
       );
 
       await saveItems(DBStore.REPORTES_SALIDA, nuevosInformes);
-      setReportesSalida(nuevosInformes);
+      setReportesSalida(
+        nuevosInformes.sort((a, b) => (b.codigo || 0) - (a.codigo || 0))
+      );
       setArchivosEliminados([]);
+
+      // Guardar mensaje de éxito
+      setMensajesSincronizacion((prev) => {
+        const newMap = new Map(prev);
+        newMap.set(reporteSalida.id, {
+          messageSuccess: "Informe sincronizado correctamente",
+          timestamp: Date.now(),
+        });
+        return newMap;
+      });
 
       toast.success("Informe sincronizado correctamente");
     } catch (error) {
       console.error("Error al sincronizar informe:", error);
-      toast.error(
+      const errorMessage =
         error instanceof Error
           ? error.message
-          : "Error al sincronizar el informe"
-      );
+          : "Error al sincronizar el informe";
+
+      // Guardar mensaje de error
+      setMensajesSincronizacion((prev) => {
+        const newMap = new Map(prev);
+        newMap.set(reporteSalida.id, {
+          messageError: errorMessage,
+          timestamp: Date.now(),
+        });
+        return newMap;
+      });
+
+      toast.error(errorMessage);
     } finally {
-      setSincronizando(null);
+      setLoadingSincronizacion((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(reporteSalida.id);
+        return newSet;
+      });
     }
+  };
+
+  const getLoadingSincronizacion = (id: string) => {
+    if (loadingSincronizacion.has(id)) return true;
+    return false;
   };
 
   return (
@@ -382,6 +476,36 @@ export default function ListaSalidaPage() {
                     {reporteSalida.notas}
                   </p>
 
+                  {/* Mensajes de sincronización */}
+                  {mensajesSincronizacion.has(reporteSalida.id) && (
+                    <div className="mt-2">
+                      {mensajesSincronizacion.get(reporteSalida.id)
+                        ?.messageSuccess && (
+                        <div className="bg-emerald-900/20 border border-emerald-800/50 rounded-md p-2">
+                          <p className="text-xs text-emerald-400">
+                            ✓{" "}
+                            {
+                              mensajesSincronizacion.get(reporteSalida.id)
+                                ?.messageSuccess
+                            }
+                          </p>
+                        </div>
+                      )}
+                      {mensajesSincronizacion.get(reporteSalida.id)
+                        ?.messageError && (
+                        <div className="bg-red-900/20 border border-red-800/50 rounded-md p-2">
+                          <p className="text-xs text-red-400">
+                            ✗{" "}
+                            {
+                              mensajesSincronizacion.get(reporteSalida.id)
+                                ?.messageError
+                            }
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex justify-end gap-1.5">
                     {reporteSalida.estado !== "sincronizado" && (
                       <Button
@@ -400,10 +524,12 @@ export default function ListaSalidaPage() {
                         variant="primary"
                         size="sm"
                         onClick={() => sincronizarInforme(reporteSalida)}
-                        disabled={sincronizando === reporteSalida.id || !user}
+                        disabled={
+                          !user || getLoadingSincronizacion(reporteSalida.id)
+                        }
                         className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 cursor-pointer"
                       >
-                        {sincronizando === reporteSalida.id ? (
+                        {getLoadingSincronizacion(reporteSalida.id) ? (
                           <>
                             <LoadingSpinner size="sm" />
                             <span>Sincronizando...</span>

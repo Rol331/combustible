@@ -8,6 +8,7 @@ import {
   DocumentIcon,
   HomeIcon,
   CubeIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -129,6 +130,21 @@ function KimboForm() {
         }
       }, 100);
     }
+  };
+
+  // Clear functions for clearing selections
+  const handleUsuarioClear = () => {
+    setKimbo({
+      ...kimbo,
+      reportante_id: "",
+    });
+  };
+
+  const handleObraClear = () => {
+    setKimbo({
+      ...kimbo,
+      obra_id: "",
+    });
   };
 
   const validateFile = (file: File): boolean => {
@@ -681,7 +697,18 @@ function KimboForm() {
                       </span>
                     )}
                   </div>
-                  <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                  <div className="flex items-center gap-2">
+                    {kimbo.reportante_id && (
+                      <XMarkIcon
+                        className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleUsuarioClear();
+                        }}
+                      />
+                    )}
+                    <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                  </div>
                 </div>
 
                 {showUsuarioSearch && (
@@ -751,7 +778,18 @@ function KimboForm() {
                     </span>
                   )}
                 </div>
-                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                <div className="flex items-center gap-2">
+                  {kimbo.obra_id && (
+                    <XMarkIcon
+                      className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleObraClear();
+                      }}
+                    />
+                  )}
+                  <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                </div>
               </div>
 
               {showObraSearch && (

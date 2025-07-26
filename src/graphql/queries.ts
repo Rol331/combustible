@@ -168,8 +168,8 @@ export const LIST_TANQUEOS_COMBUSTIBLES = `
 `;
 
 export const LIST_RECURSOS_ACTIVOS_FIJOS = `
-  query listRecursoActivoFijo {
-    listaRecursosActivoFijos {
+  query listaRecursosActivoFijosByCombustible {
+    listaRecursosActivoFijosByCombustible {
       id
       obra_id
       obra_bodega_id
@@ -178,6 +178,7 @@ export const LIST_RECURSOS_ACTIVOS_FIJOS = `
       recurso_recurso_id
       recurso_codigo
       recurso_nombre
+      combustible_ids
     }
   }
 `;

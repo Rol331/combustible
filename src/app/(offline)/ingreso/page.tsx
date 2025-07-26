@@ -11,6 +11,7 @@ import {
   DocumentIcon,
   HomeIcon,
   FireIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -276,6 +277,21 @@ function IngresoForm() {
         }));
       }
     }, 100);
+  };
+
+  // Clear functions for clearing selections
+  const handleUsuarioClear = () => {
+    setIngresoCombustible({
+      ...ingresoCombustible,
+      reportante_id: "",
+    });
+  };
+
+  const handleObraClear = () => {
+    setIngresoCombustible({
+      ...ingresoCombustible,
+      obra_id: "",
+    });
   };
 
   const validateFile = (file: File): boolean => {
@@ -1248,7 +1264,18 @@ function IngresoForm() {
                       </span>
                     )}
                   </div>
-                  <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                  <div className="flex items-center gap-2">
+                    {ingresoCombustible.reportante_id && (
+                      <XMarkIcon
+                        className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleUsuarioClear();
+                        }}
+                      />
+                    )}
+                    <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                  </div>
                 </div>
 
                 {showUsuarioSearch && (
@@ -1346,48 +1373,70 @@ function IngresoForm() {
               Obra *
             </label>
             <div className="relative obra-search-container">
-              <button
-                type="button"
-                className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 text-left focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
-                  hasSubmitted && errores.obra
+              <div
+                className={`mt-2 w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 focus:ring-2 focus:ring-green-500 focus:border-green-500 transition cursor-pointer flex items-center justify-between ${
+                  errores.obra
                     ? "!border-red-500 focus:!ring-red-500 focus:!border-red-500"
                     : "!border-zinc-700"
                 }`}
                 onClick={() => setShowObraSearch(!showObraSearch)}
               >
-                {obras.find((o) => o.id === ingresoCombustible.obra_id) ? (
-                  <span className="text-zinc-100">
-                    {obras.find((o) => o.id === ingresoCombustible.obra_id)
-                      ?.nombre || ""}
-                  </span>
-                ) : (
-                  <span className="text-zinc-400">Seleccione la obra</span>
-                )}
-              </button>
+                <div className="flex flex-col">
+                  {obras.find((o) => o.id === ingresoCombustible.obra_id) ? (
+                    <>
+                      <span className="text-sm font-medium text-white">
+                        {
+                          obras.find((o) => o.id === ingresoCombustible.obra_id)
+                            ?.nombre
+                        }
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-sm text-zinc-500">
+                      Seleccione la obra
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {ingresoCombustible.obra_id && (
+                    <XMarkIcon
+                      className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleObraClear();
+                      }}
+                    />
+                  )}
+                  <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                </div>
+              </div>
+
               {showObraSearch && (
-                <div className="absolute z-50 w-full mt-1 bg-gray-800 border border-zinc-700 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                  <input
-                    type="text"
-                    className="w-full p-2 bg-gray-800 border-b border-zinc-700 text-zinc-100 placeholder-zinc-400 focus:outline-none"
-                    placeholder="Buscar obra..."
-                    value={obraSearchTerm}
-                    onChange={(e) => setObraSearchTerm(e.target.value)}
-                  />
-                  <div className="max-h-48 overflow-y-auto">
+                <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-lg">
+                  <div className="p-2 border-b border-gray-800">
+                    <input
+                      type="text"
+                      className="w-full p-2 text-sm bg-gray-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500"
+                      placeholder="Buscar obra..."
+                      value={obraSearchTerm}
+                      onChange={(e) => setObraSearchTerm(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+                  <div className="max-h-60 overflow-y-auto">
                     {filteredObras.length === 0 ? (
-                      <div className="p-2 text-zinc-400 text-sm">
+                      <div className="p-2 text-sm text-center text-zinc-500">
                         No se encontraron obras
                       </div>
                     ) : (
                       filteredObras.map((o) => (
-                        <button
+                        <div
                           key={o.id}
-                          type="button"
-                          className="w-full p-2 text-left text-zinc-100 hover:bg-gray-700 transition"
+                          className="p-2 text-sm text-white hover:bg-gray-800 cursor-pointer transition-colors"
                           onClick={() => handleObraSelect(o.id)}
                         >
                           {o.nombre}
-                        </button>
+                        </div>
                       ))
                     )}
                   </div>

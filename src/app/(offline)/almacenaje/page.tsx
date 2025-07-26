@@ -11,6 +11,7 @@ import {
   HomeIcon,
   FireIcon,
   ArchiveBoxIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -387,6 +388,35 @@ function AlmacenajeForm() {
     });
     setShowObraSearch(false);
     setObraSearchTerm("");
+  };
+
+  // Clear functions for clearing selections
+  const handleUsuarioClear = () => {
+    setAlmacenajeCombustible({
+      ...almacenajeCombustible,
+      reportante_id: "",
+    });
+  };
+
+  const handleAutorizadoClear = () => {
+    setAlmacenajeCombustible({
+      ...almacenajeCombustible,
+      responsable_id: "",
+    });
+  };
+
+  const handleEmpleadoClear = () => {
+    setAlmacenajeCombustible({
+      ...almacenajeCombustible,
+      personal_id: "",
+    });
+  };
+
+  const handleObraClear = () => {
+    setAlmacenajeCombustible({
+      ...almacenajeCombustible,
+      obra_id: "",
+    });
   };
 
   const changeCombustible = (combustible_id: string) => {
@@ -1043,7 +1073,18 @@ function AlmacenajeForm() {
                     </span>
                   )}
                 </div>
-                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                <div className="flex items-center gap-2">
+                  {almacenajeCombustible.reportante_id && (
+                    <XMarkIcon
+                      className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleUsuarioClear();
+                      }}
+                    />
+                  )}
+                  <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                </div>
               </div>
 
               {showUsuarioSearch && (
@@ -1124,7 +1165,18 @@ function AlmacenajeForm() {
                   </span>
                 )}
               </div>
-              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              <div className="flex items-center gap-2">
+                {almacenajeCombustible.responsable_id && (
+                  <XMarkIcon
+                    className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAutorizadoClear();
+                    }}
+                  />
+                )}
+                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              </div>
             </div>
 
             {showAutorizadoSearch && (
@@ -1204,7 +1256,18 @@ function AlmacenajeForm() {
                   </span>
                 )}
               </div>
-              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              <div className="flex items-center gap-2">
+                {almacenajeCombustible.personal_id && (
+                  <XMarkIcon
+                    className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEmpleadoClear();
+                    }}
+                  />
+                )}
+                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              </div>
             </div>
 
             {showEmpleadoSearch && (
@@ -1279,7 +1342,18 @@ function AlmacenajeForm() {
                   </span>
                 )}
               </div>
-              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              <div className="flex items-center gap-2">
+                {almacenajeCombustible.obra_id && (
+                  <XMarkIcon
+                    className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleObraClear();
+                    }}
+                  />
+                )}
+                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              </div>
             </div>
 
             {showObraSearch && (

@@ -10,13 +10,13 @@ import {
   DocumentIcon,
   HomeIcon,
   FireIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   DBStore,
   getCombustibles,
   getEmpleados,
-  getMaquinarias,
   getObras,
   getRecursosActivoFijo,
   getTanqueosCombustibles,
@@ -31,7 +31,7 @@ import { toast } from "react-hot-toast";
 import { useAuth } from "@/context/AuthContext";
 import { SalidaCombustibleInput } from "./salida.type";
 import { Empleado } from "@/types/empleado.types";
-import { Maquinaria, Obra } from "@/types/maquinaria.types";
+import { Obra } from "@/types/maquinaria.types";
 import { RecursoActivoFijo } from "@/types/recursoActivoFijo.types";
 import Image from "next/image";
 import Link from "next/link";
@@ -127,7 +127,6 @@ function SalidaForm() {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [empleados, setEmpleados] = useState<Empleado[]>([]);
   const [obras, setObras] = useState<Obra[]>([]);
-  const [maquinarias, setMaquinarias] = useState<Maquinaria[]>([]);
   const [recursosActivoFijo, setRecursosActivoFijo] = useState<
     RecursoActivoFijo[]
   >([]);
@@ -189,7 +188,6 @@ function SalidaForm() {
           usuariosData,
           empleadosData,
           obrasData,
-          maquinariasData,
           recursosActivoFijoData,
         ] = await Promise.all([
           getCombustibles(),
@@ -197,7 +195,6 @@ function SalidaForm() {
           getUsuarios(),
           getEmpleados(),
           getObras(),
-          getMaquinarias(),
           getRecursosActivoFijo(),
         ]);
 
@@ -210,7 +207,6 @@ function SalidaForm() {
         setFilteredUsuarios(usuariosData.filter((u) => u.id !== user?.id));
         setFilteredEmpleados(empleadosData);
         setObras(obrasData);
-        setMaquinarias(maquinariasData);
         setRecursosActivoFijo(recursosActivoFijoData);
         if (
           combustiblesData.length === 0 ||
@@ -218,7 +214,6 @@ function SalidaForm() {
           usuariosData.length === 0 ||
           empleadosData.length === 0 ||
           obrasData.length === 0 ||
-          maquinariasData.length === 0 ||
           recursosActivoFijoData.length === 0
         ) {
           toast.error(
@@ -279,7 +274,7 @@ function SalidaForm() {
 
   // Filtrar equipos basado en el término de búsqueda
   useEffect(() => {
-    const equipos = listEquipos();
+    const equipos = listEquipos;
 
     console.log({ equipos });
     console.log(equipos.length);
@@ -294,7 +289,6 @@ function SalidaForm() {
     salidaCombustible.combustible_id,
     combustibles,
     recursosActivoFijo,
-    maquinarias,
     obras,
   ]);
 
@@ -381,6 +375,42 @@ function SalidaForm() {
     });
     setShowObraSearch(false);
     setObraSearchTerm("");
+  };
+
+  const handleObraClear = () => {
+    setSalidaCombustible({
+      ...salidaCombustible,
+      obra_id: "",
+    });
+  };
+
+  const handleUsuarioClear = () => {
+    setSalidaCombustible({
+      ...salidaCombustible,
+      reportante_id: "",
+    });
+  };
+
+  const handleAutorizadoClear = () => {
+    setSalidaCombustible({
+      ...salidaCombustible,
+      responsable_id: "",
+    });
+  };
+
+  const handleEmpleadoClear = () => {
+    setSalidaCombustible({
+      ...salidaCombustible,
+      personal_id: "",
+    });
+  };
+
+  const handleEquipoClear = () => {
+    setSalidaCombustible({
+      ...salidaCombustible,
+      maquinaria_id: "",
+      recurso_activo_fijo_id: "",
+    });
   };
 
   // Handlers para el select con buscador de equipos
@@ -607,6 +637,12 @@ function SalidaForm() {
       !salidaCombustible.nombre_equipo_nuevo
     )
       err.maquinas = "Seleccione la maquinaria o ingrese una nueva";
+
+    // Validar nombre_equipo_nuevo cuando isEquipoNuevo es true
+    if (isEquipoNuevo && !salidaCombustible.nombre_equipo_nuevo?.trim()) {
+      err.nombre_equipo_nuevo = "Ingrese el nombre del equipo nuevo";
+    }
+
     if (
       !salidaCombustible.cantidad_galones ||
       parseFloat(salidaCombustible.cantidad_galones.toString()) <= 0
@@ -690,6 +726,11 @@ function SalidaForm() {
       err.maquinas = "Seleccione la maquinaria o ingrese una nueva";
     }
 
+    // Validar nombre_equipo_nuevo cuando isEquipoNuevo es true
+    if (isEquipoNuevo && !salidaCombustible.nombre_equipo_nuevo?.trim()) {
+      err.nombre_equipo_nuevo = "Ingrese el nombre del equipo nuevo";
+    }
+
     // Galones
     if (
       !salidaCombustible.cantidad_galones ||
@@ -758,6 +799,7 @@ function SalidaForm() {
     salidaCombustible.imagenes_sustento.length,
     salidaCombustible.notas,
     salidaCombustible.imagenes.length,
+    isEquipoNuevo,
   ]);
 
   const getSelectedEquipo = ():
@@ -767,19 +809,7 @@ function SalidaForm() {
         nombre: string;
       }
     | undefined => {
-    if (salidaCombustible?.maquinaria_id) {
-      const foundMaquinaria = maquinarias.find(
-        (m) => m.id === salidaCombustible.maquinaria_id
-      );
-
-      if (foundMaquinaria) {
-        return {
-          id: foundMaquinaria.id,
-          codigo: foundMaquinaria.codigo,
-          nombre: foundMaquinaria.nombre,
-        };
-      }
-    } else if (salidaCombustible?.recurso_activo_fijo_id) {
+    if (salidaCombustible?.recurso_activo_fijo_id) {
       const foundRecurso = recursosActivoFijo.find(
         (r) => r.recurso_id === salidaCombustible.recurso_activo_fijo_id
       );
@@ -825,7 +855,7 @@ function SalidaForm() {
           equipo_nuevo: salidaCombustible.nombre_equipo_nuevo,
         }),
         estado: "pendiente",
-        data: salidaCombustible,
+        data: { ...salidaCombustible, tipo_equipo: "RECURSO_ACTIVO_FIJO" },
       };
 
       // Usar una sola transacción para ambas operaciones
@@ -867,62 +897,62 @@ function SalidaForm() {
     }
   };
 
-  const recursosActivosFijosByObra = recursosActivoFijo.filter(
-    (recurso) => recurso.obra_id == salidaCombustible.obra_id
-  );
+  const listEquipos = recursosActivoFijo
+    .filter((recurso) => {
+      let obraRelacionada = false;
 
-  const maquinariasByObra = maquinarias.filter(
-    (maquinaria) => maquinaria.obra_id == salidaCombustible.obra_id
-  );
+      if (salidaCombustible.obra_id) {
+        obraRelacionada = salidaCombustible.obra_id == recurso.obra_id;
+      } else {
+        obraRelacionada = obras.some((obra) => obra.id == recurso.obra_id);
+      }
 
-  const listEquipos = () => {
-    console.log("Ejecutando la listaEquipos");
+      let combustibleRelacionado = false;
 
-    if (salidaCombustible.obra_id && salidaCombustible.combustible_id) {
-      const combustibleSelectedName = combustibles.find(
-        (c) => c.id === salidaCombustible.combustible_id
-      )?.nombre;
+      if (salidaCombustible.combustible_id) {
+        combustibleRelacionado = recurso?.combustible_ids?.includes(
+          salidaCombustible.combustible_id
+        );
+      } else {
+        if (recurso?.combustible_ids?.length > 0) {
+          combustibleRelacionado = combustibles.some((combustible) =>
+            recurso?.combustible_ids?.includes(combustible.id)
+          );
+        }
+      }
 
-      if (combustibleSelectedName == "Gasolina") {
-        return recursosActivosFijosByObra.map((recurso) => ({
-          value: recurso.recurso_id,
-          label: recurso.recurso_nombre,
-        }));
-      } else
-        return maquinariasByObra.map((maquinaria) => ({
-          value: maquinaria.id,
-          label: `${maquinaria.nombre} - ${maquinaria.codigo} - ${maquinaria.serie}`,
-        }));
-    }
-
-    return [];
-  };
+      return obraRelacionada && combustibleRelacionado;
+    })
+    .map((recurso) => ({
+      value: recurso.recurso_id,
+      label: recurso.recurso_nombre,
+    }));
 
   const changeEquipo = (value: string) => {
-    const combustibleSelectedName = combustibles.find(
-      (c) => c.id === salidaCombustible.combustible_id
-    )?.nombre;
+    const recurso = recursosActivoFijo.find((r) => r.recurso_id === value);
 
-    if (combustibleSelectedName == "Gasolina") {
-      setSalidaCombustible({
-        ...salidaCombustible,
-        recurso_activo_fijo_id: value,
-        maquinaria_id: "",
-        equipo_id: value,
-      });
-    } else {
-      setSalidaCombustible({
-        ...salidaCombustible,
-        maquinaria_id: value,
-        recurso_activo_fijo_id: "",
-        equipo_id: value,
-      });
+    let combustible_id = salidaCombustible.combustible_id || "";
+
+    if (
+      recurso?.combustible_ids?.length &&
+      recurso?.combustible_ids?.length > 0
+    ) {
+      combustible_id =
+        combustibles.find((c) => recurso?.combustible_ids?.includes(c.id))
+          ?.id || "";
     }
+
+    setSalidaCombustible({
+      ...salidaCombustible,
+      recurso_activo_fijo_id: value,
+      maquinaria_id: "",
+      equipo_id: value,
+      obra_id: salidaCombustible.obra_id || recurso?.obra_id || "",
+      combustible_id: combustible_id,
+    });
   };
 
   const changeCombustible = (combustible_id: string) => {
-    const foundCombustible = combustibles.find((c) => c.id === combustible_id);
-
     setSalidaCombustible({
       ...salidaCombustible,
       combustible_id: combustible_id,
@@ -930,10 +960,6 @@ function SalidaForm() {
       maquinaria_id: "",
       recurso_activo_fijo_id: "",
       equipo_id: "",
-      tipo_equipo:
-        foundCombustible?.nombre == "Gasolina"
-          ? "RECURSO_ACTIVO_FIJO"
-          : "MAQUINARIA",
     });
   };
 
@@ -980,6 +1006,7 @@ function SalidaForm() {
         ...reporteSalida.data,
         codigo: reporteSalida?.codigo || 0,
         id: reporteSalida?.id || "",
+        maquinaria_id: "",
       });
 
       setFechaCreacion(
@@ -1244,7 +1271,18 @@ function SalidaForm() {
                     </span>
                   )}
                 </div>
-                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                <div className="flex items-center gap-2">
+                  {salidaCombustible.reportante_id && (
+                    <XMarkIcon
+                      className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleUsuarioClear();
+                      }}
+                    />
+                  )}
+                  <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+                </div>
               </div>
 
               {showUsuarioSearch && (
@@ -1325,7 +1363,18 @@ function SalidaForm() {
                   </span>
                 )}
               </div>
-              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              <div className="flex items-center gap-2">
+                {salidaCombustible.responsable_id && (
+                  <XMarkIcon
+                    className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleAutorizadoClear();
+                    }}
+                  />
+                )}
+                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              </div>
             </div>
 
             {showAutorizadoSearch && (
@@ -1405,7 +1454,18 @@ function SalidaForm() {
                   </span>
                 )}
               </div>
-              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              <div className="flex items-center gap-2">
+                {salidaCombustible.personal_id && (
+                  <XMarkIcon
+                    className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEmpleadoClear();
+                    }}
+                  />
+                )}
+                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              </div>
             </div>
 
             {showEmpleadoSearch && (
@@ -1479,7 +1539,18 @@ function SalidaForm() {
                   </span>
                 )}
               </div>
-              <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              <div className="flex items-center gap-2">
+                {salidaCombustible.obra_id && (
+                  <XMarkIcon
+                    className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleObraClear();
+                    }}
+                  />
+                )}
+                <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
+              </div>
             </div>
 
             {showObraSearch && (
@@ -1583,120 +1654,173 @@ function SalidaForm() {
             Maquinaria *
           </label>
           {!isEquipoNuevo ? (
-            <div className="flex items-center gap-2 mt-2">
-              <div className="relative equipo-search-container flex-1">
-                <div
-                  className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 focus:ring-2 focus:ring-green-500 focus:border-green-500 transition cursor-pointer flex items-center justify-between ${
-                    hasSubmitted && errores.maquinas
-                      ? "!border-red-500 focus:!ring-red-500"
-                      : "border-zinc-700 focus:ring-blue-500"
-                  }`}
-                  onClick={() => setShowEquipoSearch(!showEquipoSearch)}
-                >
-                  <div className="flex flex-col">
-                    {(() => {
-                      const equipos = listEquipos();
-                      const selectedEquipo = equipos.find(
-                        (equipo) =>
-                          equipo.value ===
-                          (salidaCombustible.recurso_activo_fijo_id ||
-                            salidaCombustible.maquinaria_id)
-                      );
-                      return selectedEquipo ? (
-                        <span className="text-sm font-medium text-white">
-                          {selectedEquipo.label}
-                        </span>
-                      ) : (
-                        <span className="text-sm text-zinc-500">
-                          Seleccione la maquinaria
-                        </span>
-                      );
-                    })()}
-                  </div>
-                  <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
-                </div>
-
-                {showEquipoSearch && (
-                  <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-lg">
-                    <div className="p-2 border-b border-gray-800">
-                      <input
-                        type="text"
-                        className="w-full p-2 text-sm bg-gray-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500"
-                        placeholder="Buscar maquinaria..."
-                        value={equipoSearchTerm}
-                        onChange={(e) => setEquipoSearchTerm(e.target.value)}
-                        onClick={(e) => e.stopPropagation()}
-                      />
+            <div>
+              <div className="flex items-center gap-2">
+                {salidaCombustible.obra_id &&
+                  salidaCombustible.combustible_id &&
+                  listEquipos.length == 0 && (
+                    <p className="text-xs text-red-500 p-2">
+                      No hay maquinarias disponibles para esta obra y
+                      combustible, cambie de obra o combustible
+                    </p>
+                  )}
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <div className="relative equipo-search-container flex-1">
+                  <div
+                    className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 focus:ring-2 focus:ring-green-500 focus:border-green-500 transition cursor-pointer flex items-center justify-between ${
+                      hasSubmitted && errores.maquinas
+                        ? "!border-red-500 focus:!ring-red-500"
+                        : "border-zinc-700 focus:ring-blue-500"
+                    }`}
+                    onClick={() => setShowEquipoSearch(!showEquipoSearch)}
+                  >
+                    <div className="flex flex-col">
+                      {(() => {
+                        const equipos = listEquipos;
+                        const selectedEquipo = equipos.find(
+                          (equipo) =>
+                            equipo.value ===
+                            (salidaCombustible.recurso_activo_fijo_id ||
+                              salidaCombustible.maquinaria_id)
+                        );
+                        return selectedEquipo ? (
+                          <span className="text-sm font-medium text-white">
+                            {selectedEquipo.label}
+                          </span>
+                        ) : (
+                          <span className="text-sm text-zinc-500">
+                            Seleccione la maquinaria
+                          </span>
+                        );
+                      })()}
                     </div>
-                    <div className="max-h-60 overflow-y-auto">
-                      {filteredEquipos.length === 0 ? (
-                        <div className="p-2 text-sm text-center text-zinc-500">
-                          No se encontraron equipos
-                        </div>
-                      ) : (
-                        filteredEquipos.map((equipo) => (
-                          <div
-                            key={equipo.value}
-                            className="p-2 hover:bg-gray-800 cursor-pointer text-sm border-b border-gray-800"
-                            onClick={() => handleEquipoSelect(equipo.value)}
-                          >
-                            <div className="font-medium text-white">
-                              {equipo.label}
-                            </div>
-                          </div>
-                        ))
+                    <div className="flex items-center gap-2">
+                      {(salidaCombustible.recurso_activo_fijo_id ||
+                        salidaCombustible.maquinaria_id) && (
+                        <XMarkIcon
+                          className="w-4 h-4 text-zinc-400 hover:text-red-400 cursor-pointer transition-colors"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEquipoClear();
+                          }}
+                        />
                       )}
+                      <MagnifyingGlassIcon className="w-4 h-4 text-zinc-400" />
                     </div>
+                  </div>
+
+                  {showEquipoSearch && (
+                    <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-lg">
+                      <div className="p-2 border-b border-gray-800">
+                        <input
+                          type="text"
+                          className="w-full p-2 text-sm bg-gray-800 border border-zinc-700 rounded-lg text-white placeholder-zinc-500"
+                          placeholder="Buscar maquinaria..."
+                          value={equipoSearchTerm}
+                          onChange={(e) => setEquipoSearchTerm(e.target.value)}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </div>
+                      <div className="max-h-60 overflow-y-auto">
+                        {filteredEquipos.length === 0 ? (
+                          <div className="p-2 text-sm text-center text-zinc-500">
+                            No se encontraron equipos
+                          </div>
+                        ) : (
+                          filteredEquipos.map((equipo) => (
+                            <div
+                              key={equipo.value}
+                              className="p-2 hover:bg-gray-800 cursor-pointer text-sm border-b border-gray-800"
+                              onClick={() => handleEquipoSelect(equipo.value)}
+                            >
+                              <div className="font-medium text-white">
+                                {equipo.label}
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEquipoNuevo(true);
+                    setEquipoSearchTerm("");
+                    setSalidaCombustible({
+                      ...salidaCombustible,
+                      maquinaria_id: "",
+                      recurso_activo_fijo_id: "",
+                    });
+                  }}
+                  className="text-blue-400 hover:bg-blue-900/30 rounded-full p-1 transition"
+                  title="Agregar equipo nuevo"
+                >
+                  {/* Icono de agregar EQUIPO NUEVO*/}
+                  <PlusIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              {hasSubmitted &&
+                !isEquipoNuevo &&
+                salidaCombustible.obra_id &&
+                salidaCombustible.combustible_id &&
+                listEquipos.length > 0 && (
+                  <div>
+                    {errores.maquinas && (
+                      <p className="text-xs text-red-500">{errores.maquinas}</p>
+                    )}
                   </div>
                 )}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsEquipoNuevo(true);
-                  setEquipoSearchTerm("");
-                  setSalidaCombustible({
-                    ...salidaCombustible,
-                    maquinaria_id: "",
-                    recurso_activo_fijo_id: "",
-                  });
-                }}
-                className="text-blue-400 hover:bg-blue-900/30 rounded-full p-1 transition"
-              >
-                <PlusIcon className="w-5 h-5" />
-              </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2 mt-2">
-              <input
-                type="text"
-                className="flex-1 bg-gray-800 border border-zinc-700 rounded-lg p-2 text-zinc-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
-                value={salidaCombustible.nombre_equipo_nuevo}
-                onChange={(e) =>
-                  setSalidaCombustible({
-                    ...salidaCombustible,
-                    nombre_equipo_nuevo: e.target.value,
-                  })
-                }
-                placeholder="Ingrese la maquinaria"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setIsEquipoNuevo(false);
-                  setSalidaCombustible({
-                    ...salidaCombustible,
-                    nombre_equipo_nuevo: "",
-                  });
-                }}
-                className="text-red-400 hover:bg-red-900/30 rounded-full p-1 transition"
-              >
-                <TrashIcon className="w-5 h-5" />
-              </button>
+            <div>
+              <div className="flex items-center gap-2 mt-2">
+                <input
+                  type="text"
+                  className={`flex-1 bg-gray-800 border rounded-lg p-2 text-zinc-100 focus:ring-2 transition ${
+                    hasSubmitted && errores.nombre_equipo_nuevo
+                      ? "!border-red-500 !focus:ring-red-500 !focus:border-red-500"
+                      : "border-zinc-700 focus:ring-blue-500 focus:border-blue-500"
+                  }`}
+                  value={salidaCombustible.nombre_equipo_nuevo}
+                  onChange={(e) =>
+                    setSalidaCombustible({
+                      ...salidaCombustible,
+                      nombre_equipo_nuevo: e.target.value,
+                    })
+                  }
+                  placeholder="Ingrese la maquinaria"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEquipoNuevo(false);
+                    setSalidaCombustible({
+                      ...salidaCombustible,
+                      nombre_equipo_nuevo: "",
+                    });
+                  }}
+                  className="text-red-400 hover:bg-red-900/30 rounded-full p-1 transition"
+                  title="Eliminar equipo nuevo"
+                >
+                  {/* Icono de eliminar EQUIPO NUEVO*/}
+                  <TrashIcon className="w-5 h-5" />
+                </button>
+              </div>
+              {/* Error nombre_equipo_nuevo */}
+              <div>
+                {hasSubmitted &&
+                  isEquipoNuevo &&
+                  errores.nombre_equipo_nuevo && (
+                    <p className="text-xs text-red-500">
+                      {errores.nombre_equipo_nuevo}
+                    </p>
+                  )}
+              </div>
             </div>
-          )}
-          {hasSubmitted && errores.maquinas && (
-            <p className="text-xs text-red-400 mt-1">{errores.maquinas}</p>
           )}
         </div>
 

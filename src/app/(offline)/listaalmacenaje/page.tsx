@@ -25,6 +25,7 @@ import { Combustible } from "@/types/combustible.types";
 import { AlmacenajeData } from "../almacenaje/almacenaje.type";
 import { useSincronizarAlmacenaje } from "./useSincronizarAlmacenaje";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
+import SyncDebugger from "@/components/debug/SyncDebugger";
 
 export default function ListaAlmacenajePage() {
   const router = useRouter();
@@ -172,6 +173,117 @@ export default function ListaAlmacenajePage() {
     }
   };
 
+  // Función para comprimir imágenes
+  const compressImage = async (
+    file: File,
+    quality: number = 0.7
+  ): Promise<File> => {
+    return new Promise((resolve, reject) => {
+      // Si no es una imagen, devolver el archivo original
+      if (!file.type.startsWith("image/")) {
+        resolve(file);
+        return;
+      }
+
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        console.warn("Canvas 2D no disponible, usando archivo original");
+        resolve(file);
+        return;
+      }
+
+      const img = new Image();
+
+      img.onload = () => {
+        try {
+          // Mantener proporción de aspecto
+          const maxWidth = 1920;
+          const maxHeight = 1080;
+          let { width, height } = img;
+
+          if (width > maxWidth) {
+            height = (height * maxWidth) / width;
+            width = maxWidth;
+          }
+          if (height > maxHeight) {
+            width = (width * maxHeight) / height;
+            height = maxHeight;
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          ctx.drawImage(img, 0, 0, width, height);
+
+          canvas.toBlob(
+            (blob) => {
+              if (blob) {
+                const compressedFile = new File([blob], file.name, {
+                  type: "image/jpeg",
+                  lastModified: Date.now(),
+                });
+                console.log(
+                  `Imagen comprimida: ${file.name} - ${(
+                    file.size /
+                    1024 /
+                    1024
+                  ).toFixed(2)}MB → ${(
+                    compressedFile.size /
+                    1024 /
+                    1024
+                  ).toFixed(2)}MB`
+                );
+                resolve(compressedFile);
+              } else {
+                console.warn("Error al comprimir imagen, usando original");
+                resolve(file);
+              }
+            },
+            "image/jpeg",
+            quality
+          );
+        } catch (error) {
+          console.warn("Error comprimiendo imagen, usando original:", error);
+          resolve(file);
+        }
+      };
+
+      img.onerror = () => {
+        console.warn("Error cargando imagen para compresión, usando original");
+        resolve(file);
+      };
+
+      img.src = URL.createObjectURL(file);
+    });
+  };
+
+  // Función para comprimir múltiples archivos en paralelo
+  const compressFiles = async (files: File[]): Promise<File[]> => {
+    console.log(`Comprimiendo ${files.length} archivos...`);
+    const compressionPromises = files.map((file) => compressImage(file, 0.7));
+    const compressedFiles = await Promise.all(compressionPromises);
+
+    const totalOriginalSize = files.reduce((sum, file) => sum + file.size, 0);
+    const totalCompressedSize = compressedFiles.reduce(
+      (sum, file) => sum + file.size,
+      0
+    );
+    const compressionRatio = (
+      ((totalOriginalSize - totalCompressedSize) / totalOriginalSize) *
+      100
+    ).toFixed(1);
+
+    console.log(
+      `Compresión completada: ${(totalOriginalSize / 1024 / 1024).toFixed(
+        2
+      )}MB → ${(totalCompressedSize / 1024 / 1024).toFixed(
+        2
+      )}MB (${compressionRatio}% reducción)`
+    );
+
+    return compressedFiles;
+  };
+
   // Función auxiliar para convertir base64 a File con timeout
   const base64ToFile = (
     base64Data: string,
@@ -251,25 +363,34 @@ export default function ListaAlmacenajePage() {
   };
 
   const sincronizarInforme = async (reporteAlmacenaje: AlmacenajeData) => {
+    console.log("=== INICIO SINCRONIZACIÓN ALMACENAJE ===");
+    console.log(`ID del informe: ${reporteAlmacenaje.id}`);
+    console.log(`Estado actual: ${reporteAlmacenaje.estado}`);
+    console.log(`Usuario: ${user?.id || "No autenticado"}`);
+
     if (!user) {
+      console.log("ERROR: Usuario no autenticado");
       toast.error("Debe iniciar sesión para sincronizar informes");
       router.push("/login");
       return;
     }
 
     if (reporteAlmacenaje.estado === "sincronizado") {
+      console.log("ERROR: Informe ya sincronizado");
       toast.error("Este informe ya está sincronizado");
       return;
     }
 
     // Verificar conexión a internet antes de iniciar
     if (!navigator.onLine) {
+      console.log("ERROR: Sin conexión a internet");
       toast.error(
         "No hay conexión a internet. Verifique su conexión e intente nuevamente."
       );
       return;
     }
 
+    console.log("Verificando conectividad con el servidor...");
     // Verificación adicional de conectividad
     try {
       const response = await fetch("/api/health", {
@@ -280,13 +401,16 @@ export default function ListaAlmacenajePage() {
       if (!response.ok) {
         throw new Error("Servidor no disponible");
       }
+      console.log("✓ Conectividad verificada");
     } catch (error) {
+      console.log("ERROR: No se puede conectar al servidor:", error);
       toast.error(
         "No se puede conectar al servidor. Verifique su conexión a internet."
       );
       return;
     }
 
+    console.log("Configurando estado de loading...");
     setLoadingSincronizacion((prev) => {
       const newSet = new Set(prev);
       newSet.add(reporteAlmacenaje.id);
@@ -307,11 +431,13 @@ export default function ListaAlmacenajePage() {
       (reporteAlmacenaje.data.imagenes_sustento?.length || 0) +
       (reporteAlmacenaje.data.imagenes_incidentes?.length || 0);
 
-    // Para archivos de 3MB, necesitamos más tiempo
-    const fileSizeMB = 3; // Tamaño estimado por archivo
+    console.log(`Total de archivos a procesar: ${totalArchivos}`);
+
+    // Para archivos comprimidos de ~1MB, necesitamos menos tiempo
+    const fileSizeMB = 1; // Tamaño estimado por archivo (comprimido)
     const totalSizeMB = totalArchivos * fileSizeMB;
-    const timeoutPerMB = 15000; // 15 segundos por MB (aumentado de 10s)
-    const baseTimeout = 120000; // 120 segundos base (aumentado de 60s)
+    const timeoutPerMB = 8000; // 8 segundos por MB (optimizado para archivos comprimidos)
+    const baseTimeout = 90000; // 90 segundos base (reducido por compresión)
     let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
     // Ajustar timeout para móviles con conexiones lentas
@@ -324,8 +450,8 @@ export default function ListaAlmacenajePage() {
       (window as any).orientation !== undefined;
 
     if (isMobile) {
-      // En móviles, aumentar el timeout un 100% adicional (aumentado de 50%)
-      operationTimeoutMs = Math.round(operationTimeoutMs * 2);
+      // En móviles, aumentar el timeout un 50% adicional (reducido por compresión)
+      operationTimeoutMs = Math.round(operationTimeoutMs * 1.5);
       console.log(
         `Timeout de operación ajustado para móvil: ${operationTimeoutMs}ms`
       );
@@ -336,6 +462,7 @@ export default function ListaAlmacenajePage() {
     );
 
     const operationTimeout = setTimeout(() => {
+      console.log("⚠️ TIMEOUT: La operación tardó demasiado tiempo");
       setLoadingSincronizacion((prev) => {
         const newSet = new Set(prev);
         newSet.delete(reporteAlmacenaje.id);
@@ -360,10 +487,11 @@ export default function ListaAlmacenajePage() {
     try {
       console.log("Iniciando validación del informe de almacenaje...");
       validarInformeAlmacenaje(reporteAlmacenaje);
+      console.log("✓ Validación completada");
 
       console.log("Procesando archivos...");
       // Convertir foto_almacenaje a File
-      const fotoAlmacenajeFile = reporteAlmacenaje.data.foto_almacenaje
+      const fotoAlmacenajeFileOriginal = reporteAlmacenaje.data.foto_almacenaje
         ? base64ToFile(
             reporteAlmacenaje.data.foto_almacenaje.data,
             reporteAlmacenaje.data.foto_almacenaje.filename,
@@ -371,14 +499,48 @@ export default function ListaAlmacenajePage() {
           )
         : null;
 
+      // Comprimir foto_almacenaje
+      const fotoAlmacenajeFile = fotoAlmacenajeFileOriginal
+        ? (await compressFiles([fotoAlmacenajeFileOriginal]))[0]
+        : null;
+      console.log(
+        `Foto almacenaje procesada: ${fotoAlmacenajeFile ? "Sí" : "No"}`
+      );
+
       // Convertir imagenes_sustento a File[]
+      console.log(
+        `Procesando ${
+          reporteAlmacenaje.data.imagenes_sustento?.length || 0
+        } imágenes de sustento...`
+      );
       const imagenesSustentoFiles = archivosFiltrados(
         reporteAlmacenaje.data.imagenes_sustento
       );
 
+      // Comprimir imágenes_sustento
+      const imagenesSustentoFilesComprimidas = await compressFiles(
+        imagenesSustentoFiles
+      );
+      console.log(
+        `Imágenes de sustento procesadas: ${imagenesSustentoFilesComprimidas.length}`
+      );
+
       // Convertir imagenes_incidente a File[]
+      console.log(
+        `Procesando ${
+          reporteAlmacenaje.data.imagenes_incidentes?.length || 0
+        } imágenes de incidente...`
+      );
       const imagenesIncidenteFiles = archivosFiltrados(
         reporteAlmacenaje.data.imagenes_incidentes || []
+      );
+
+      // Comprimir imágenes_incidente
+      const imagenesIncidenteFilesComprimidas = await compressFiles(
+        imagenesIncidenteFiles
+      );
+      console.log(
+        `Imágenes de incidente procesadas: ${imagenesIncidenteFilesComprimidas.length}`
       );
 
       console.log("Enviando datos al servidor...");
@@ -393,12 +555,14 @@ export default function ListaAlmacenajePage() {
         almacenajes: reporteAlmacenaje.data.almacenajes,
         cantidad_galones: reporteAlmacenaje.data.cantidad_galones,
         foto_almacenaje: fotoAlmacenajeFile!,
-        imagenes_sustento: imagenesSustentoFiles,
-        imagenes_incidente: imagenesIncidenteFiles,
+        imagenes_sustento: imagenesSustentoFilesComprimidas,
+        imagenes_incidente: imagenesIncidenteFilesComprimidas,
         notas_incidente: reporteAlmacenaje.data.notas_incidentes,
         fecha_inicio: reporteAlmacenaje.fecha_inicio,
         fecha_fin: reporteAlmacenaje.fecha_fin,
       });
+
+      console.log("Respuesta del servidor recibida:", resultado);
 
       if (!resultado) {
         throw new Error("No se recibió respuesta del servidor");
@@ -435,12 +599,26 @@ export default function ListaAlmacenajePage() {
         return newMap;
       });
 
+      console.log("=== SINCRONIZACIÓN COMPLETADA EXITOSAMENTE ===");
       toast.success("Informe sincronizado correctamente");
     } catch (error) {
       // Limpiar timeout
       clearTimeout(operationTimeout);
 
-      console.error("Error al sincronizar informe:", error);
+      console.error("=== ERROR EN SINCRONIZACIÓN ===");
+      console.error(`ID del informe: ${reporteAlmacenaje.id}`);
+      console.error(
+        `Tipo de error: ${
+          error instanceof Error ? error.constructor.name : typeof error
+        }`
+      );
+      console.error(
+        `Mensaje de error: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      console.error(`Stack trace:`, error);
+
       const errorMessage =
         error instanceof Error
           ? error.message
@@ -458,11 +636,14 @@ export default function ListaAlmacenajePage() {
 
       toast.error(errorMessage);
     } finally {
+      console.log("=== LIMPIANDO ESTADO DE SINCRONIZACIÓN ===");
+      console.log(`ID del informe: ${reporteAlmacenaje.id}`);
       setLoadingSincronizacion((prev) => {
         const newSet = new Set(prev);
         newSet.delete(reporteAlmacenaje.id);
         return newSet;
       });
+      console.log("Estado de sincronización limpiado");
     }
   };
 
@@ -663,6 +844,7 @@ export default function ListaAlmacenajePage() {
           )}
         </div>
       </div>
+      <SyncDebugger />
     </ErrorBoundary>
   );
 }

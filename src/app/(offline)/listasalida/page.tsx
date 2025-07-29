@@ -20,6 +20,7 @@ import { Combustible } from "@/types/combustible.types";
 import { SalidaCombustibleInput } from "../salida/salida.type";
 import { useSincronizarSalida } from "./useSincronizarSalida";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
+import SyncDebugger from "@/components/debug/SyncDebugger";
 
 interface ReporteSalidaLocal {
   id: string;
@@ -195,6 +196,117 @@ export default function ListaSalidaPage() {
     }
   };
 
+  // Función para comprimir imágenes
+  const compressImage = async (
+    file: File,
+    quality: number = 0.7
+  ): Promise<File> => {
+    return new Promise((resolve, reject) => {
+      // Si no es una imagen, devolver el archivo original
+      if (!file.type.startsWith("image/")) {
+        resolve(file);
+        return;
+      }
+
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        console.warn("Canvas 2D no disponible, usando archivo original");
+        resolve(file);
+        return;
+      }
+
+      const img = new Image();
+
+      img.onload = () => {
+        try {
+          // Mantener proporción de aspecto
+          const maxWidth = 1920;
+          const maxHeight = 1080;
+          let { width, height } = img;
+
+          if (width > maxWidth) {
+            height = (height * maxWidth) / width;
+            width = maxWidth;
+          }
+          if (height > maxHeight) {
+            width = (width * maxHeight) / height;
+            height = maxHeight;
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          ctx.drawImage(img, 0, 0, width, height);
+
+          canvas.toBlob(
+            (blob) => {
+              if (blob) {
+                const compressedFile = new File([blob], file.name, {
+                  type: "image/jpeg",
+                  lastModified: Date.now(),
+                });
+                console.log(
+                  `Imagen comprimida: ${file.name} - ${(
+                    file.size /
+                    1024 /
+                    1024
+                  ).toFixed(2)}MB → ${(
+                    compressedFile.size /
+                    1024 /
+                    1024
+                  ).toFixed(2)}MB`
+                );
+                resolve(compressedFile);
+              } else {
+                console.warn("Error al comprimir imagen, usando original");
+                resolve(file);
+              }
+            },
+            "image/jpeg",
+            quality
+          );
+        } catch (error) {
+          console.warn("Error comprimiendo imagen, usando original:", error);
+          resolve(file);
+        }
+      };
+
+      img.onerror = () => {
+        console.warn("Error cargando imagen para compresión, usando original");
+        resolve(file);
+      };
+
+      img.src = URL.createObjectURL(file);
+    });
+  };
+
+  // Función para comprimir múltiples archivos en paralelo
+  const compressFiles = async (files: File[]): Promise<File[]> => {
+    console.log(`Comprimiendo ${files.length} archivos...`);
+    const compressionPromises = files.map((file) => compressImage(file, 0.7));
+    const compressedFiles = await Promise.all(compressionPromises);
+
+    const totalOriginalSize = files.reduce((sum, file) => sum + file.size, 0);
+    const totalCompressedSize = compressedFiles.reduce(
+      (sum, file) => sum + file.size,
+      0
+    );
+    const compressionRatio = (
+      ((totalOriginalSize - totalCompressedSize) / totalOriginalSize) *
+      100
+    ).toFixed(1);
+
+    console.log(
+      `Compresión completada: ${(totalOriginalSize / 1024 / 1024).toFixed(
+        2
+      )}MB → ${(totalCompressedSize / 1024 / 1024).toFixed(
+        2
+      )}MB (${compressionRatio}% reducción)`
+    );
+
+    return compressedFiles;
+  };
+
   // Convertir los archivos base64 a Promises de File con timeout
   const archivosFiltrados = (
     archivos: {
@@ -325,7 +437,13 @@ export default function ListaSalidaPage() {
   };
 
   const sincronizarInforme = async (reporteSalida: ReporteSalidaLocal) => {
+    console.log("=== INICIO SINCRONIZACIÓN SALIDA ===");
+    console.log(`ID del informe: ${reporteSalida.id}`);
+    console.log(`Estado actual: ${reporteSalida.estado}`);
+    console.log(`Usuario: ${user?.id || "No autenticado"}`);
+
     if (!user) {
+      console.log("ERROR: Usuario no autenticado");
       toast.error("Debe iniciar sesión para sincronizar informes");
       router.push("/login");
       return;
@@ -739,6 +857,7 @@ export default function ListaSalidaPage() {
           )}
         </div>
       </div>
+      <SyncDebugger />
     </ErrorBoundary>
   );
 }

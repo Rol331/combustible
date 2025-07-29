@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v40";
-const API_CACHE_NAME = "inacombustible-api-cache-v41";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v40";
+const CACHE_NAME = "inacombustible-cache-v42";
+const API_CACHE_NAME = "inacombustible-api-cache-v43";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v42";
 
 // Función para limpiar todas las caches antiguas
 const clearAllOldCaches = async () => {
@@ -435,7 +435,7 @@ self.addEventListener("fetch", (event) => {
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
   console.log(
-    "Service Worker activado v40 - Con optimización automática de archivos grandes y timeouts extendidos para móviles en todos los módulos - Forzando actualización"
+    "Service Worker activado v42 - Con timeouts dinámicos sincronizados entre páginas y hooks, optimización móvil mejorada y detección automática de dispositivos - Forzando actualización"
   );
 
   event.waitUntil(

@@ -227,6 +227,19 @@ export default function ListaSalidaPage() {
                   (archivo.file as any).data;
 
                 // Crear un timeout para el procesamiento de cada archivo
+                // Aumentar timeout para archivos grandes en móviles
+                const isMobile =
+                  /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(
+                    navigator.userAgent ||
+                      navigator.vendor ||
+                      (window as any).opera
+                  ) ||
+                  "ontouchstart" in window ||
+                  navigator.maxTouchPoints > 0 ||
+                  (window as any).orientation !== undefined;
+
+                const fileTimeoutMs = isMobile ? 20000 : 15000; // 20s en móvil, 15s en desktop
+
                 const timeoutPromise = new Promise((_, reject) => {
                   setTimeout(
                     () =>
@@ -235,7 +248,7 @@ export default function ListaSalidaPage() {
                           `Timeout procesando archivo ${archivo.file?.filename}`
                         )
                       ),
-                    10000
+                    fileTimeoutMs
                   );
                 });
 
@@ -362,6 +375,40 @@ export default function ListaSalidaPage() {
     });
 
     // Crear un timeout general para toda la operación
+    // Calcular timeout dinámico basado en el número de archivos
+    const totalArchivos =
+      (reporteSalida.data.imagenes?.length || 0) +
+      (reporteSalida.data.imagenes_sustento?.length || 0) +
+      (reporteSalida.data.foto_equipo ? 1 : 0);
+
+    // Para archivos de 3MB, necesitamos más tiempo
+    const fileSizeMB = 3; // Tamaño estimado por archivo
+    const totalSizeMB = totalArchivos * fileSizeMB;
+    const timeoutPerMB = 10000; // 10 segundos por MB
+    const baseTimeout = 60000; // 60 segundos base
+    let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
+
+    // Ajustar timeout para móviles con conexiones lentas
+    const isMobile =
+      /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(
+        navigator.userAgent || navigator.vendor || (window as any).opera
+      ) ||
+      "ontouchstart" in window ||
+      navigator.maxTouchPoints > 0 ||
+      (window as any).orientation !== undefined;
+
+    if (isMobile) {
+      // En móviles, aumentar el timeout un 50% adicional
+      operationTimeoutMs = Math.round(operationTimeoutMs * 1.5);
+      console.log(
+        `Timeout de operación ajustado para móvil: ${operationTimeoutMs}ms`
+      );
+    }
+
+    console.log(
+      `Timeout de operación configurado: ${operationTimeoutMs}ms para ${totalArchivos} archivos (${totalSizeMB}MB total)`
+    );
+
     const operationTimeout = setTimeout(() => {
       setLoadingSincronizacion((prev) => {
         const newSet = new Set(prev);
@@ -382,7 +429,7 @@ export default function ListaSalidaPage() {
       toast.error(
         "La sincronización tardó demasiado tiempo. Verifique su conexión a internet."
       );
-    }, 60000); // 60 segundos timeout total
+    }, operationTimeoutMs);
 
     try {
       console.log("Iniciando validación del informe...");

@@ -99,26 +99,49 @@ const validarInformeSalida = (reporteSalida: SalidaCombustibleInput) => {
   }
 };
 
-// Función para optimizar archivos según su tipo
+// Función para detectar si es un dispositivo móvil
+const isMobileDevice = (): boolean => {
+  if (typeof window === "undefined") return false;
+
+  // Detectar móvil por User Agent
+  const userAgent =
+    navigator.userAgent || navigator.vendor || (window as any).opera;
+  const mobileRegex =
+    /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i;
+
+  // Detectar por características del dispositivo
+  const isMobileByFeatures =
+    "ontouchstart" in window ||
+    navigator.maxTouchPoints > 0 ||
+    (window as any).orientation !== undefined;
+
+  return mobileRegex.test(userAgent) || isMobileByFeatures;
+};
+
+// Función para optimizar archivos según su tipo (compatible con móviles)
 const optimizeFile = async (file: File): Promise<File> => {
   try {
     // Detectar si es una imagen
     const isImage = file.type.startsWith("image/");
     const isLargeFile = file.size > 1024 * 1024; // Más de 1MB
+    const isMobile = isMobileDevice();
 
     console.log(
-      `Optimizando archivo: ${file.name} (${file.size} bytes, tipo: ${file.type})`
+      `Optimizando archivo: ${file.name} (${file.size} bytes, tipo: ${file.type}, móvil: ${isMobile})`
     );
 
     // Si es una imagen grande, comprimirla
     if (isImage && isLargeFile) {
-      return await compressImage(file);
+      if (isMobile) {
+        return await compressImageMobile(file);
+      } else {
+        return await compressImage(file);
+      }
     }
 
     // Si es un archivo grande pero no es imagen, verificar si se puede optimizar
     if (isLargeFile && !isImage) {
       console.log(`Archivo grande no optimizable: ${file.name} (${file.type})`);
-      // Aquí podrías agregar lógica para otros tipos de archivos si es necesario
     }
 
     // Para archivos pequeños o ya optimizados, devolver tal como están
@@ -129,7 +152,158 @@ const optimizeFile = async (file: File): Promise<File> => {
   }
 };
 
-// Función para comprimir imágenes
+// Función para comprimir imágenes en móviles (más simple y compatible)
+const compressImageMobile = async (
+  file: File,
+  maxWidth: number = 1280, // Resolución más baja para móviles
+  maxHeight: number = 720,
+  quality: number = 0.6 // Calidad más baja para móviles
+): Promise<File> => {
+  return new Promise((resolve) => {
+    try {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+
+      if (!ctx) {
+        console.warn("Canvas 2D no disponible en móvil, devolviendo original");
+        resolve(file);
+        return;
+      }
+
+      const img = new Image();
+
+      img.onload = () => {
+        try {
+          // Calcular nuevas dimensiones manteniendo proporción
+          let { width, height } = img;
+
+          if (width > maxWidth) {
+            height = (height * maxWidth) / width;
+            width = maxWidth;
+          }
+
+          if (height > maxHeight) {
+            width = (width * maxHeight) / height;
+            height = maxHeight;
+          }
+
+          // Configurar canvas con dimensiones más pequeñas para móviles
+          canvas.width = width;
+          canvas.height = height;
+
+          // Dibujar imagen redimensionada
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Usar toDataURL en lugar de toBlob para mejor compatibilidad móvil
+          try {
+            const dataURL = canvas.toDataURL("image/jpeg", quality);
+
+            // Convertir dataURL a File
+            const byteString = atob(dataURL.split(",")[1]);
+            const mimeString = dataURL
+              .split(",")[0]
+              .split(":")[1]
+              .split(";")[0];
+            const ab = new ArrayBuffer(byteString.length);
+            const ia = new Uint8Array(ab);
+
+            for (let i = 0; i < byteString.length; i++) {
+              ia[i] = byteString.charCodeAt(i);
+            }
+
+            const blob = new Blob([ab], { type: mimeString });
+            const compressedFile = new File([blob], file.name, {
+              type: "image/jpeg",
+              lastModified: Date.now(),
+            });
+
+            const reductionPercent = Math.round(
+              (1 - compressedFile.size / file.size) * 100
+            );
+            console.log(
+              `Imagen comprimida (móvil): ${file.size} → ${compressedFile.size} bytes (${reductionPercent}% reducción)`
+            );
+            resolve(compressedFile);
+          } catch (toDataURLError) {
+            console.warn(
+              "Error con toDataURL, intentando toBlob:",
+              toDataURLError
+            );
+
+            // Fallback a toBlob si toDataURL falla
+            canvas.toBlob(
+              (blob) => {
+                if (blob) {
+                  const compressedFile = new File([blob], file.name, {
+                    type: "image/jpeg",
+                    lastModified: Date.now(),
+                  });
+                  const reductionPercent = Math.round(
+                    (1 - compressedFile.size / file.size) * 100
+                  );
+                  console.log(
+                    `Imagen comprimida (móvil fallback): ${file.size} → ${compressedFile.size} bytes (${reductionPercent}% reducción)`
+                  );
+                  resolve(compressedFile);
+                } else {
+                  console.warn(
+                    "No se pudo comprimir la imagen en móvil, devolviendo original"
+                  );
+                  resolve(file);
+                }
+              },
+              "image/jpeg",
+              quality
+            );
+          }
+        } catch (canvasError) {
+          console.warn("Error procesando canvas en móvil:", canvasError);
+          resolve(file);
+        }
+      };
+
+      img.onerror = () => {
+        console.warn(
+          "Error cargando imagen para compresión en móvil, devolviendo original"
+        );
+        resolve(file);
+      };
+
+      // Usar createObjectURL con manejo de errores para móviles
+      try {
+        const objectURL = URL.createObjectURL(file);
+        img.src = objectURL;
+
+        // Limpiar el objectURL después de cargar
+        const originalOnload = img.onload;
+        img.onload = () => {
+          URL.revokeObjectURL(objectURL);
+          if (originalOnload) {
+            (originalOnload as any)();
+          }
+        };
+      } catch (urlError) {
+        console.warn("Error con createObjectURL en móvil:", urlError);
+        // Fallback: usar FileReader
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          if (e.target?.result) {
+            img.src = e.target.result as string;
+          } else {
+            resolve(file);
+          }
+        };
+        reader.onerror = () => resolve(file);
+        reader.readAsDataURL(file);
+      }
+    } catch (error) {
+      console.warn("Error general en compresión móvil:", error);
+      resolve(file);
+    }
+  });
+};
+
+// Función para comprimir imágenes (versión desktop)
 const compressImage = async (
   file: File,
   maxWidth: number = 1920,

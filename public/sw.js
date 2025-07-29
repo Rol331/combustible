@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v37";
-const API_CACHE_NAME = "inacombustible-api-cache-v38";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v37";
+const CACHE_NAME = "inacombustible-cache-v39";
+const API_CACHE_NAME = "inacombustible-api-cache-v40";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v39";
 
 // Función para limpiar todas las caches antiguas
 const clearAllOldCaches = async () => {
@@ -131,7 +131,7 @@ const offlineRoutes = [
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
   console.log(
-    "Iniciando instalación del Service Worker v37 - Con optimización automática de archivos grandes en todos los módulos"
+    "Iniciando instalación del Service Worker v39 - Con optimización automática de archivos grandes compatible con móviles en todos los módulos"
   );
 
   event.waitUntil(
@@ -435,7 +435,7 @@ self.addEventListener("fetch", (event) => {
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
   console.log(
-    "Service Worker activado v37 - Con optimización automática de archivos grandes en todos los módulos - Forzando actualización"
+    "Service Worker activado v39 - Con optimización automática de archivos grandes compatible con móviles en todos los módulos - Forzando actualización"
   );
 
   event.waitUntil(

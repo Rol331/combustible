@@ -1,6 +1,31 @@
-const CACHE_NAME = "inacombustible-cache-v30";
-const API_CACHE_NAME = "inacombustible-api-cache-v31";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v30";
+const CACHE_NAME = "inacombustible-cache-v31";
+const API_CACHE_NAME = "inacombustible-api-cache-v32";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v31";
+
+// Función para limpiar todas las caches antiguas
+const clearAllOldCaches = async () => {
+  try {
+    const cacheNames = await caches.keys();
+    const oldCaches = cacheNames.filter(
+      (name) =>
+        name !== CACHE_NAME &&
+        name !== API_CACHE_NAME &&
+        name !== DATA_CACHE_NAME &&
+        (name.includes("inacombustible") || name.includes("inacombustible"))
+    );
+
+    await Promise.all(
+      oldCaches.map((name) => {
+        console.log("Eliminando cache antigua:", name);
+        return caches.delete(name);
+      })
+    );
+
+    console.log("Limpieza de caches completada");
+  } catch (error) {
+    console.error("Error limpiando caches:", error);
+  }
+};
 
 // Función helper para manejar rutas con parámetros
 const handleRouteWithParams = async (request, url, path) => {
@@ -105,10 +130,15 @@ const offlineRoutes = [
 
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
-  console.log("Iniciando instalación del Service Worker v30");
+  console.log("Iniciando instalación del Service Worker v31");
 
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
+    (async () => {
+      // Limpiar todas las caches antiguas primero
+      await clearAllOldCaches();
+
+      // Abrir la nueva cache
+      const cache = await caches.open(CACHE_NAME);
       console.log("Cache abierto, intentando cachear recursos");
 
       // Cachear URLs básicas
@@ -128,10 +158,10 @@ self.addEventListener("install", (event) => {
       } catch (error) {
         console.log("Error precargando rutas de edición:", error);
       }
-    })
+    })()
   );
 
-  // Evitar esperar a que se active el nuevo Service Worker
+  // Forzar activación inmediata
   self.skipWaiting();
 });
 
@@ -173,45 +203,87 @@ self.addEventListener("fetch", (event) => {
   if (offlineRoutes.includes(path)) {
     event.respondWith(
       (async () => {
-        // Para rutas con parámetros, usar la función helper
-        if (url.search) {
-          const response = await handleRouteWithParams(
-            event.request,
-            url,
-            path
-          );
-          if (response) {
-            return response;
-          }
-        }
-
-        // Para rutas sin parámetros, usar estrategia normal
-        const cachedResponse = await caches.match(event.request);
-        if (cachedResponse) {
-          return cachedResponse;
-        }
-
         try {
-          const networkResponse = await fetch(event.request);
-          if (networkResponse && networkResponse.status === 200) {
-            const responseToCache = networkResponse.clone();
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put(event.request, responseToCache);
-
-            // Si es una ruta con parámetros, también cachear la ruta base
-            if (url.search) {
-              const baseUrl = new URL(path, url.origin);
-              await cache.put(baseUrl, responseToCache.clone());
+          // Para rutas con parámetros, usar la función helper
+          if (url.search) {
+            const response = await handleRouteWithParams(
+              event.request,
+              url,
+              path
+            );
+            if (response) {
+              return response;
             }
           }
-          return networkResponse;
-        } catch (error) {
-          // Solo devolver '/' como fallback si es navegación
-          if (event.request.mode === "navigate") {
-            return caches.match("/");
+
+          // Para rutas sin parámetros, usar estrategia normal
+          const cachedResponse = await caches.match(event.request);
+          if (cachedResponse) {
+            return cachedResponse;
           }
-          // Para archivos estáticos, devolver error vacío
-          return new Response("", {
+
+          try {
+            const networkResponse = await fetch(event.request);
+            if (networkResponse && networkResponse.status === 200) {
+              const responseToCache = networkResponse.clone();
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(event.request, responseToCache);
+
+              // Si es una ruta con parámetros, también cachear la ruta base
+              if (url.search) {
+                const baseUrl = new URL(path, url.origin);
+                await cache.put(baseUrl, responseToCache.clone());
+              }
+            }
+            return networkResponse;
+          } catch (error) {
+            console.log("Error en fetch para:", url.href, error);
+
+            // Intentar servir la página principal como fallback
+            const fallbackResponse = await caches.match("/");
+            if (fallbackResponse) {
+              return fallbackResponse;
+            }
+
+            // Si no hay fallback, devolver una página de error personalizada
+            return new Response(
+              `
+              <!DOCTYPE html>
+              <html>
+              <head>
+                <title>Error de Conexión</title>
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <style>
+                  body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+                  .error { color: #666; margin: 20px 0; }
+                  .retry { background: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+                </style>
+              </head>
+              <body>
+                <h2>Error de Conexión</h2>
+                <p class="error">No se pudo cargar la página. Verifica tu conexión a internet.</p>
+                <button class="retry" onclick="window.location.reload()">Reintentar</button>
+              </body>
+              </html>
+              `,
+              {
+                status: 503,
+                statusText: "Service Unavailable",
+                headers: { "Content-Type": "text/html" },
+              }
+            );
+          }
+        } catch (error) {
+          console.error("Error general en service worker:", error);
+
+          // Fallback final a la página principal
+          const fallbackResponse = await caches.match("/");
+          if (fallbackResponse) {
+            return fallbackResponse;
+          }
+
+          // Respuesta de error mínima
+          return new Response("Error de conexión", {
             status: 503,
             statusText: "Service Unavailable",
           });
@@ -312,24 +384,22 @@ self.addEventListener("fetch", (event) => {
 
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
-  console.log("Service Worker activado v30");
+  console.log("Service Worker activado v31 - Forzando actualización");
 
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (
-            cacheName !== CACHE_NAME &&
-            cacheName !== API_CACHE_NAME &&
-            cacheName !== DATA_CACHE_NAME
-          ) {
-            console.log("Eliminando caché antigua:", cacheName);
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    })
+    (async () => {
+      // Limpiar todas las caches antiguas de forma más agresiva
+      await clearAllOldCaches();
+
+      // Forzar recarga de todas las páginas abiertas
+      const clients = await self.clients.matchAll();
+      clients.forEach((client) => {
+        console.log("Forzando recarga del cliente:", client.id);
+        client.postMessage({ type: "FORCE_RELOAD" });
+      });
+    })()
   );
+
   // Tomar control inmediatamente
   self.clients.claim();
 });

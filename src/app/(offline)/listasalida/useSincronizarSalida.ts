@@ -269,9 +269,14 @@ export const useSincronizarSalida = () => {
       // Función auxiliar para procesar un archivo y agregarlo al FormData con timeout
       const processFile = async (upload: any, index: number): Promise<void> => {
         return new Promise((resolve, reject) => {
+          // Aumentar timeout para archivos grandes
+          const fileTimeout = Math.max(
+            15000,
+            upload.filename ? upload.filename.length * 100 : 15000
+          );
           const timeout = setTimeout(() => {
             reject(new Error(`Timeout procesando archivo ${upload.filename}`));
-          }, 15000); // 15 segundos timeout
+          }, fileTimeout);
 
           try {
             const stream = upload.createReadStream();
@@ -339,10 +344,28 @@ export const useSincronizarSalida = () => {
       console.log("Archivos procesados, enviando petición al servidor...");
 
       // Crear un AbortController para timeout de la petición
+      // Aumentar timeout para manejar múltiples imágenes
+      const totalFiles =
+        imagenesUpload.length +
+        imagenesSustentoUpload.length +
+        (fotoEquipoUpload ? 1 : 0);
+      const timeoutPerFile = 5000; // 5 segundos por archivo
+      const baseTimeout = 30000; // 30 segundos base
+      const dynamicTimeout = Math.max(baseTimeout, totalFiles * timeoutPerFile);
+
+      console.log(
+        `Timeout configurado: ${dynamicTimeout}ms para ${totalFiles} archivos`
+      );
+
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 segundos timeout
+      const timeoutId = setTimeout(() => controller.abort(), dynamicTimeout);
 
       try {
+        console.log(
+          `Iniciando petición HTTP con timeout de ${dynamicTimeout}ms...`
+        );
+        const startTime = Date.now();
+
         const response = await fetch(
           `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,
           {
@@ -354,6 +377,10 @@ export const useSincronizarSalida = () => {
             signal: controller.signal,
           }
         );
+
+        const endTime = Date.now();
+        const duration = endTime - startTime;
+        console.log(`Petición HTTP completada en ${duration}ms`);
 
         clearTimeout(timeoutId);
 

@@ -192,10 +192,25 @@ export const useSincronizarKimbo = () => {
       console.log("Archivos procesados, enviando petición al servidor...");
 
       // Crear un AbortController para timeout de la petición
+      // Aumentar timeout para manejar múltiples imágenes
+      const totalFiles = imagenesUpload.length;
+      const timeoutPerFile = 5000; // 5 segundos por archivo
+      const baseTimeout = 30000; // 30 segundos base
+      const dynamicTimeout = Math.max(baseTimeout, totalFiles * timeoutPerFile);
+
+      console.log(
+        `Timeout configurado: ${dynamicTimeout}ms para ${totalFiles} archivos`
+      );
+
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 segundos timeout
+      const timeoutId = setTimeout(() => controller.abort(), dynamicTimeout);
 
       try {
+        console.log(
+          `Iniciando petición HTTP con timeout de ${dynamicTimeout}ms...`
+        );
+        const startTime = Date.now();
+
         const response = await fetch(
           `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,
           {
@@ -207,6 +222,10 @@ export const useSincronizarKimbo = () => {
             signal: controller.signal,
           }
         );
+
+        const endTime = Date.now();
+        const duration = endTime - startTime;
+        console.log(`Petición HTTP completada en ${duration}ms`);
 
         clearTimeout(timeoutId);
 

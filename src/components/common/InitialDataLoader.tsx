@@ -9,6 +9,25 @@ export function InitialDataLoader({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isOffline } = useAuth();
   const { isLoading, isDataLoaded } = useInitialData();
   const [loadingTime, setLoadingTime] = useState(0);
+  const [hasLocalData, setHasLocalData] = useState(false);
+
+  // Verificar si hay datos locales en IndexedDB
+  useEffect(() => {
+    const checkLocalData = async () => {
+      try {
+        if (typeof window !== "undefined" && window.indexedDB) {
+          // Verificar si hay datos básicos en IndexedDB
+          const hasUserData = localStorage.getItem("user") !== null;
+          const hasUserId = localStorage.getItem("user_id") !== null;
+          setHasLocalData(hasUserData && hasUserId);
+        }
+      } catch (error) {
+        console.error("Error verificando datos locales:", error);
+      }
+    };
+
+    checkLocalData();
+  }, []);
 
   // Debug logs
   useEffect(() => {
@@ -17,8 +36,9 @@ export function InitialDataLoader({ children }: { children: React.ReactNode }) {
       isOffline,
       isLoading,
       isDataLoaded,
+      hasLocalData,
     });
-  }, [isAuthenticated, isOffline, isLoading, isDataLoaded]);
+  }, [isAuthenticated, isOffline, isLoading, isDataLoaded, hasLocalData]);
 
   // Efecto para mostrar el tiempo de carga
   useEffect(() => {
@@ -52,13 +72,38 @@ export function InitialDataLoader({ children }: { children: React.ReactNode }) {
             Modo Offline
           </div>
         </div>
-        {/* Debug info temporal */}
+        {/* Debug info temporal - Comentado para producción */}
+        {/*
         <div className="fixed top-4 left-4 z-50 bg-black bg-opacity-75 text-white p-2 rounded text-xs">
           <div>Auth: {isAuthenticated ? "✅" : "❌"}</div>
           <div>Offline: {isOffline ? "🔴" : "🟢"}</div>
           <div>Loading: {isLoading ? "⏳" : "✅"}</div>
           <div>Data: {isDataLoaded ? "✅" : "❌"}</div>
+          <div>Local: {hasLocalData ? "✅" : "❌"}</div>
         </div>
+        */}
+        {children}
+      </div>
+    );
+  }
+
+  // Si hay datos locales, permitir acceso incluso si no se cargan datos iniciales
+  if (hasLocalData && !isLoading) {
+    return (
+      <div className="relative">
+        <div className="fixed bottom-4 right-4 z-50">
+          <SyncButton />
+        </div>
+        {/* Debug info temporal - Comentado para producción */}
+        {/*
+        <div className="fixed top-4 left-4 z-50 bg-black bg-opacity-75 text-white p-2 rounded text-xs">
+          <div>Auth: {isAuthenticated ? "✅" : "❌"}</div>
+          <div>Offline: {isOffline ? "🔴" : "🟢"}</div>
+          <div>Loading: {isLoading ? "⏳" : "✅"}</div>
+          <div>Data: {isDataLoaded ? "✅" : "❌"}</div>
+          <div>Local: {hasLocalData ? "✅" : "❌"}</div>
+        </div>
+        */}
         {children}
       </div>
     );
@@ -102,13 +147,16 @@ export function InitialDataLoader({ children }: { children: React.ReactNode }) {
       <div className="fixed bottom-4 right-4 z-50">
         <SyncButton />
       </div>
-      {/* Debug info temporal */}
+      {/* Debug info temporal - Comentado para producción */}
+      {/*
       <div className="fixed top-4 left-4 z-50 bg-black bg-opacity-75 text-white p-2 rounded text-xs">
         <div>Auth: {isAuthenticated ? "✅" : "❌"}</div>
         <div>Offline: {isOffline ? "🔴" : "🟢"}</div>
         <div>Loading: {isLoading ? "⏳" : "✅"}</div>
         <div>Data: {isDataLoaded ? "✅" : "❌"}</div>
+        <div>Local: {hasLocalData ? "✅" : "❌"}</div>
       </div>
+      */}
       {children}
     </div>
   );

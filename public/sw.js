@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v27";
-const API_CACHE_NAME = "inacombustible-api-cache-v28";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v27";
+const CACHE_NAME = "inacombustible-cache-v28";
+const API_CACHE_NAME = "inacombustible-api-cache-v29";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v28";
 
 // URLs a cachear - incluyendo explícitamente archivos CSS
 const urlsToCache = [
@@ -44,7 +44,7 @@ const offlineRoutes = [
 
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
-  console.log("Iniciando instalación del Service Worker v27");
+  console.log("Iniciando instalación del Service Worker v28");
 
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -263,7 +263,7 @@ self.addEventListener("fetch", (event) => {
 
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
-  console.log("Service Worker activado v27");
+  console.log("Service Worker activado v28");
 
   event.waitUntil(
     caches.keys().then((cacheNames) => {

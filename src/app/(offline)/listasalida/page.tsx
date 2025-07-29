@@ -19,6 +19,7 @@ import { Usuario } from "@/types/tipos.types";
 import { Combustible } from "@/types/combustible.types";
 import { SalidaCombustibleInput } from "../salida/salida.type";
 import { useSincronizarSalida } from "./useSincronizarSalida";
+import ErrorBoundary from "@/components/common/ErrorBoundary";
 
 interface ReporteSalidaLocal {
   id: string;
@@ -43,6 +44,7 @@ export default function ListaSalidaPage() {
     []
   );
   const [isLoading, setIsLoading] = useState(true);
+  const [isClient, setIsClient] = useState(false);
   const [sincronizando, setSincronizando] = useState<string | null>(null);
   const [archivosEliminados, setArchivosEliminados] = useState<string[]>([]);
   const { createReporteSalidaCombustible } = useSincronizarSalida();
@@ -64,9 +66,15 @@ export default function ListaSalidaPage() {
     Set<string>
   >(new Set());
 
+  // Manejar la hidratación del lado del cliente
   useEffect(() => {
-    cargarInformesLocales();
+    setIsClient(true);
   }, []);
+
+  useEffect(() => {
+    if (!isClient) return;
+    cargarInformesLocales();
+  }, [isClient]);
 
   // Limpiar mensajes de sincronización después de 8 segundos
   useEffect(() => {
@@ -89,6 +97,15 @@ export default function ListaSalidaPage() {
 
   const cargarInformesLocales = async () => {
     try {
+      setIsLoading(true);
+
+      // Verificar que IndexedDB esté disponible
+      if (typeof window === "undefined" || !window.indexedDB) {
+        console.error("IndexedDB no está disponible");
+        toast.error("La base de datos local no está disponible");
+        return;
+      }
+
       const reportes = await getItems<ReporteSalidaLocal>(
         DBStore.REPORTES_SALIDA
       );
@@ -98,7 +115,9 @@ export default function ListaSalidaPage() {
       );
     } catch (error) {
       console.error("Error al cargar informes locales:", error);
-      toast.error("Error al cargar los informes guardados");
+      toast.error(
+        "Error al cargar los informes guardados. Intente recargar la página."
+      );
     } finally {
       setIsLoading(false);
     }
@@ -386,182 +405,193 @@ export default function ListaSalidaPage() {
     return false;
   };
 
+  // No renderizar hasta que esté en el cliente
+  if (!isClient) {
+    return (
+      <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
+        <LoadingSpinner size="lg" />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      <div className="max-w-md mx-auto p-3">
-        {/* Header */}
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="flex items-center gap-1">
-            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
-              <ClipboardDocumentListIcon className="w-4 h-4" />
+    <ErrorBoundary>
+      <div className="min-h-screen bg-gray-900 text-white">
+        <div className="max-w-md mx-auto p-3">
+          {/* Header */}
+          <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
+            <div className="flex items-center gap-1">
+              <div className="bg-gray-800 px-2 py-0.5 rounded-md text-red-500 font-bold">
+                <ClipboardDocumentListIcon className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-semibold text-white">
+                  Reportes de Salida Guardados
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="text-xs font-semibold text-white">
-                Reportes de Salida Guardados
-              </span>
-            </div>
+            <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
+              <HomeIcon className="w-4 h-4 text-gray-300" />
+            </Link>
           </div>
-          <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
-            <HomeIcon className="w-4 h-4 text-gray-300" />
-          </Link>
-        </div>
 
-        {isLoading ? (
-          <div className="flex justify-center items-center h-64">
-            <LoadingSpinner size="lg" />
-          </div>
-        ) : reportesSalida.length === 0 ? (
-          <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
-            <p className="text-gray-400 text-xs">No hay informes guardados</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {reportesSalida.map((reporteSalida) => (
-              <div
-                key={reporteSalida.id}
-                className="bg-gray-800 border border-gray-800 rounded-lg p-3 shadow-sm hover:shadow-md transition-all duration-300"
-              >
-                <div className="flex flex-col space-y-2">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      {/* codigo de salida de combustible */}
-                      <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
-                        <div className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse mr-1.5"></div>
-                        <span className="text-xs font-bold text-gray-200 tracking-wider">
-                          {reporteSalida.codigo
-                            ? "RS" +
-                              String(reporteSalida.codigo).padStart(3, "0")
-                            : reporteSalida.id || "RSXXX"}
-                        </span>
+          {isLoading ? (
+            <div className="flex justify-center items-center h-64">
+              <LoadingSpinner size="lg" />
+            </div>
+          ) : reportesSalida.length === 0 ? (
+            <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
+              <p className="text-gray-400 text-xs">No hay informes guardados</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {reportesSalida.map((reporteSalida) => (
+                <div
+                  key={reporteSalida.id}
+                  className="bg-gray-800 border border-gray-800 rounded-lg p-3 shadow-sm hover:shadow-md transition-all duration-300"
+                >
+                  <div className="flex flex-col space-y-2">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        {/* codigo de salida de combustible */}
+                        <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
+                          <div className="w-1.5 h-1.5 bg-red-500 rounded-full animate-pulse mr-1.5"></div>
+                          <span className="text-xs font-bold text-gray-200 tracking-wider">
+                            {reporteSalida.codigo
+                              ? "RS" +
+                                String(reporteSalida.codigo).padStart(3, "0")
+                              : reporteSalida.id || "RSXXX"}
+                          </span>
+                        </div>
+
+                        <h3 className="text-xs font-medium text-white">
+                          {reporteSalida?.equipo
+                            ? reporteSalida.equipo.nombre
+                            : reporteSalida.equipo_nuevo}
+                        </h3>
+
+                        <p className="text-xs text-gray-400">
+                          {reporteSalida.reportante?.nombres}{" "}
+                          {reporteSalida.reportante?.apellidos}
+                        </p>
+
+                        <p className="text-xs text-gray-400">
+                          {new Date(reporteSalida.fecha).toLocaleString()}
+                        </p>
+
+                        <p className="text-xs text-gray-400">
+                          {reporteSalida.combustible.nombre}:{" "}
+                          {reporteSalida.cantidad_galones} galones
+                        </p>
                       </div>
-
-                      <h3 className="text-xs font-medium text-white">
-                        {reporteSalida?.equipo
-                          ? reporteSalida.equipo.nombre
-                          : reporteSalida.equipo_nuevo}
-                      </h3>
-
-                      <p className="text-xs text-gray-400">
-                        {reporteSalida.reportante?.nombres}{" "}
-                        {reporteSalida.reportante?.apellidos}
-                      </p>
-
-                      <p className="text-xs text-gray-400">
-                        {new Date(reporteSalida.fecha).toLocaleString()}
-                      </p>
-
-                      <p className="text-xs text-gray-400">
-                        {reporteSalida.combustible.nombre}:{" "}
-                        {reporteSalida.cantidad_galones} galones
-                      </p>
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md ${
-                        reporteSalida.estado === "sincronizado"
-                          ? "bg-emerald-900/50 text-emerald-400 border border-emerald-800"
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-medium rounded-md ${
+                          reporteSalida.estado === "sincronizado"
+                            ? "bg-emerald-900/50 text-emerald-400 border border-emerald-800"
+                            : reporteSalida.estado === "error"
+                            ? "bg-red-900/50 text-red-400 border border-red-800"
+                            : "bg-yellow-900/50 text-yellow-400 border border-yellow-800"
+                        }`}
+                      >
+                        {reporteSalida.estado === "sincronizado"
+                          ? "Sincronizado"
                           : reporteSalida.estado === "error"
-                          ? "bg-red-900/50 text-red-400 border border-red-800"
-                          : "bg-yellow-900/50 text-yellow-400 border border-yellow-800"
-                      }`}
-                    >
-                      {reporteSalida.estado === "sincronizado"
-                        ? "Sincronizado"
-                        : reporteSalida.estado === "error"
-                        ? "Error"
-                        : "Pendiente"}
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-gray-400 line-clamp-2">
-                    {reporteSalida.notas}
-                  </p>
-
-                  {/* Mensajes de sincronización */}
-                  {mensajesSincronizacion.has(reporteSalida.id) && (
-                    <div className="mt-2">
-                      {mensajesSincronizacion.get(reporteSalida.id)
-                        ?.messageSuccess && (
-                        <div className="bg-emerald-900/20 border border-emerald-800/50 rounded-md p-2">
-                          <p className="text-xs text-emerald-400">
-                            ✓{" "}
-                            {
-                              mensajesSincronizacion.get(reporteSalida.id)
-                                ?.messageSuccess
-                            }
-                          </p>
-                        </div>
-                      )}
-                      {mensajesSincronizacion.get(reporteSalida.id)
-                        ?.messageError && (
-                        <div className="bg-red-900/20 border border-red-800/50 rounded-md p-2">
-                          <p className="text-xs text-red-400">
-                            ✗{" "}
-                            {
-                              mensajesSincronizacion.get(reporteSalida.id)
-                                ?.messageError
-                            }
-                          </p>
-                        </div>
-                      )}
+                          ? "Error"
+                          : "Pendiente"}
+                      </span>
                     </div>
-                  )}
 
-                  <div className="flex justify-end gap-1.5">
-                    {reporteSalida.estado !== "sincronizado" && (
+                    <p className="text-xs text-gray-400 line-clamp-2">
+                      {reporteSalida.notas}
+                    </p>
+
+                    {/* Mensajes de sincronización */}
+                    {mensajesSincronizacion.has(reporteSalida.id) && (
+                      <div className="mt-2">
+                        {mensajesSincronizacion.get(reporteSalida.id)
+                          ?.messageSuccess && (
+                          <div className="bg-emerald-900/20 border border-emerald-800/50 rounded-md p-2">
+                            <p className="text-xs text-emerald-400">
+                              ✓{" "}
+                              {
+                                mensajesSincronizacion.get(reporteSalida.id)
+                                  ?.messageSuccess
+                              }
+                            </p>
+                          </div>
+                        )}
+                        {mensajesSincronizacion.get(reporteSalida.id)
+                          ?.messageError && (
+                          <div className="bg-red-900/20 border border-red-800/50 rounded-md p-2">
+                            <p className="text-xs text-red-400">
+                              ✗{" "}
+                              {
+                                mensajesSincronizacion.get(reporteSalida.id)
+                                  ?.messageError
+                              }
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex justify-end gap-1.5">
+                      {reporteSalida.estado !== "sincronizado" && (
+                        <Button
+                          variant="info"
+                          light
+                          size="sm"
+                          onClick={() => editarInforme(reporteSalida)}
+                          className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                        >
+                          <PencilIcon className="w-3.5 h-3.5" />
+                          <span>Editar</span>
+                        </Button>
+                      )}
+                      {reporteSalida.estado === "pendiente" && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => sincronizarInforme(reporteSalida)}
+                          disabled={
+                            !user || getLoadingSincronizacion(reporteSalida.id)
+                          }
+                          className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 cursor-pointer"
+                        >
+                          {getLoadingSincronizacion(reporteSalida.id) ? (
+                            <>
+                              <LoadingSpinner size="sm" />
+                              <span>Sincronizando...</span>
+                            </>
+                          ) : !user ? (
+                            <>
+                              <span>Iniciar sesión para sincronizar</span>
+                            </>
+                          ) : (
+                            <>
+                              <ArrowPathIcon className="w-3.5 h-3.5" />
+                              <span>Sincronizar</span>
+                            </>
+                          )}
+                        </Button>
+                      )}
                       <Button
-                        variant="info"
+                        variant="danger"
                         light
                         size="sm"
-                        onClick={() => editarInforme(reporteSalida)}
-                        className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                        onClick={() => eliminarInforme(reporteSalida.id)}
+                        className="p-1.5 bg-gray-900 text-red-400 hover:bg-gray-700 cursor-pointer"
                       >
-                        <PencilIcon className="w-3.5 h-3.5" />
-                        <span>Editar</span>
+                        <TrashIcon className="w-3.5 h-3.5" />
                       </Button>
-                    )}
-                    {reporteSalida.estado === "pendiente" && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => sincronizarInforme(reporteSalida)}
-                        disabled={
-                          !user || getLoadingSincronizacion(reporteSalida.id)
-                        }
-                        className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 cursor-pointer"
-                      >
-                        {getLoadingSincronizacion(reporteSalida.id) ? (
-                          <>
-                            <LoadingSpinner size="sm" />
-                            <span>Sincronizando...</span>
-                          </>
-                        ) : !user ? (
-                          <>
-                            <span>Iniciar sesión para sincronizar</span>
-                          </>
-                        ) : (
-                          <>
-                            <ArrowPathIcon className="w-3.5 h-3.5" />
-                            <span>Sincronizar</span>
-                          </>
-                        )}
-                      </Button>
-                    )}
-                    <Button
-                      variant="danger"
-                      light
-                      size="sm"
-                      onClick={() => eliminarInforme(reporteSalida.id)}
-                      className="p-1.5 bg-gray-900 text-red-400 hover:bg-gray-700 cursor-pointer"
-                    >
-                      <TrashIcon className="w-3.5 h-3.5" />
-                    </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </ErrorBoundary>
   );
 }

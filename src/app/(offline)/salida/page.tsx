@@ -35,6 +35,7 @@ import { Obra } from "@/types/maquinaria.types";
 import { RecursoActivoFijo } from "@/types/recursoActivoFijo.types";
 import Image from "next/image";
 import Link from "next/link";
+import ErrorBoundary from "@/components/common/ErrorBoundary";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 const ALLOWED_FILE_TYPES = [
@@ -52,6 +53,7 @@ function SalidaForm() {
   const router = useRouter();
   const { user } = useAuth();
   const [isClient, setIsClient] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   const [yo, setYo] = useState(true);
   const searchParams = useSearchParams();
@@ -60,8 +62,8 @@ function SalidaForm() {
 
   const [salidaCombustible, setSalidaCombustible] =
     useState<SalidaCombustibleInput>({
-      user_id: user?.id || "",
-      reportante_id: user?.id || "",
+      user_id: "",
+      reportante_id: "",
       combustible_id: "",
       cantidad_galones: 0,
       notas: "",
@@ -179,9 +181,21 @@ function SalidaForm() {
     setIsClient(true);
   }, []);
 
+  // Inicializar datos cuando el componente esté en el cliente
   useEffect(() => {
+    if (!isClient) return;
+
     const cargarDatos = async () => {
       try {
+        setIsLoading(true);
+
+        // Verificar que IndexedDB esté disponible
+        if (typeof window === "undefined" || !window.indexedDB) {
+          console.error("IndexedDB no está disponible");
+          toast.error("La base de datos local no está disponible");
+          return;
+        }
+
         const [
           combustiblesData,
           tanqueosCombustiblesData,
@@ -190,12 +204,12 @@ function SalidaForm() {
           obrasData,
           recursosActivoFijoData,
         ] = await Promise.all([
-          getCombustibles(),
-          getTanqueosCombustibles(),
-          getUsuarios(),
-          getEmpleados(),
-          getObras(),
-          getRecursosActivoFijo(),
+          getCombustibles().catch(() => []),
+          getTanqueosCombustibles().catch(() => []),
+          getUsuarios().catch(() => []),
+          getEmpleados().catch(() => []),
+          getObras().catch(() => []),
+          getRecursosActivoFijo().catch(() => []),
         ]);
 
         setCombustibles(
@@ -208,6 +222,7 @@ function SalidaForm() {
         setFilteredEmpleados(empleadosData);
         setObras(obrasData);
         setRecursosActivoFijo(recursosActivoFijoData);
+
         if (
           combustiblesData.length === 0 ||
           tanqueosCombustiblesData.length === 0 ||
@@ -222,11 +237,25 @@ function SalidaForm() {
         }
       } catch (error) {
         console.error("Error al cargar los datos de IndexedDB:", error);
+        toast.error("Error al cargar los datos. Intente recargar la página.");
+      } finally {
+        setIsLoading(false);
       }
     };
 
-    void cargarDatos();
-  }, []);
+    cargarDatos();
+  }, [isClient, user?.id]);
+
+  // Inicializar usuario_id con el usuario actual cuando esté disponible
+  useEffect(() => {
+    if (user?.id && isClient) {
+      setSalidaCombustible((prev) => ({
+        ...prev,
+        user_id: user.id,
+        reportante_id: user.id,
+      }));
+    }
+  }, [user?.id, isClient]);
 
   // Filtrar usuarios basado en el término de búsqueda
   useEffect(() => {
@@ -318,17 +347,6 @@ function SalidaForm() {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
-
-  // Inicializar usuario_id con el usuario actual
-  useEffect(() => {
-    if (user?.id) {
-      setSalidaCombustible((prev) => ({
-        ...prev,
-        user_id: user.id,
-        reportante_id: user.id,
-      }));
-    }
-  }, [user?.id]);
 
   // Filtrar tanqueos por combustible seleccionado
   const tanqueosByCombustible = tanqueosCombustibles.filter((t) =>
@@ -1155,6 +1173,11 @@ function SalidaForm() {
 
   // No renderizar hasta que esté en el cliente
   if (!isClient) {
+    return <SalidaFormSkeleton />;
+  }
+
+  // Mostrar skeleton mientras se cargan los datos
+  if (isLoading) {
     return <SalidaFormSkeleton />;
   }
 
@@ -3152,7 +3175,9 @@ function SalidaFormSkeleton() {
 export default function ReporteSalidaPage() {
   return (
     <Suspense fallback={<SalidaFormSkeleton />}>
-      <SalidaForm />
+      <ErrorBoundary>
+        <SalidaForm />
+      </ErrorBoundary>
     </Suspense>
   );
 }

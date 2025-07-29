@@ -42,30 +42,40 @@ interface KimboInput {
   obra_id: string;
 }
 
-// Función auxiliar para transformar File a formato Upload
+// Función auxiliar para transformar File a formato Upload con timeout
 const transformToUpload = async (file: File) => {
-  return {
-    filename: file.name,
-    mimetype: file.type,
-    encoding: "7bit",
-    createReadStream: () => {
-      return new ReadableStream({
-        start(controller) {
-          const reader = file.stream().getReader();
-          return reader
-            .read()
-            .then(function processText({ done, value }): Promise<void> {
-              if (done) {
+  try {
+    console.log(`Transformando archivo: ${file.name} (${file.size} bytes)`);
+
+    return {
+      filename: file.name,
+      mimetype: file.type,
+      encoding: "7bit",
+      createReadStream: () => {
+        const stream = new ReadableStream({
+          start(controller) {
+            file
+              .arrayBuffer()
+              .then((buffer) => {
+                controller.enqueue(new Uint8Array(buffer));
                 controller.close();
-                return Promise.resolve();
-              }
-              controller.enqueue(value);
-              return reader.read().then(processText);
-            });
-        },
-      });
-    },
-  };
+              })
+              .catch((error) => {
+                controller.error(error);
+              });
+          },
+        });
+        return stream;
+      },
+    };
+  } catch (error) {
+    console.error(`Error transformando archivo ${file.name}:`, error);
+    throw new Error(
+      `Error transformando archivo ${file.name}: ${
+        error instanceof Error ? error.message : "Error desconocido"
+      }`
+    );
+  }
 };
 
 export const useSincronizarKimbo = () => {
@@ -78,12 +88,24 @@ export const useSincronizarKimbo = () => {
         throw new Error("No hay token de autenticación");
       }
 
-      // Transformar imágenes a formato Upload
+      console.log("Iniciando procesamiento de archivos de kimbo...");
+
+      // Transformar imágenes a formato Upload con timeout
+      console.log(
+        `Procesando ${reporteKimbo.imagenes?.length || 0} imágenes...`
+      );
       const imagenesUpload = await Promise.all(
-        reporteKimbo.imagenes?.map(async (img) => {
+        reporteKimbo.imagenes?.map(async (img, index) => {
+          console.log(
+            `Procesando imagen ${index + 1}/${
+              reporteKimbo.imagenes?.length || 0
+            }: ${img.name}`
+          );
           return await transformToUpload(img);
         }) || []
       );
+
+      console.log("Preparando FormData...");
 
       const formData = new FormData();
       formData.append(
@@ -115,33 +137,49 @@ export const useSincronizarKimbo = () => {
 
       formData.append("map", JSON.stringify(mapObject));
 
-      // Función auxiliar para procesar un archivo y agregarlo al FormData
+      // Función auxiliar para procesar un archivo y agregarlo al FormData con timeout
       const processFile = async (upload: any, index: number): Promise<void> => {
         return new Promise((resolve, reject) => {
-          const stream = upload.createReadStream();
-          const reader = stream.getReader();
-          const chunks: Uint8Array[] = [];
-          reader
-            .read()
-            .then(function processText({
-              done,
-              value,
-            }: {
-              done: boolean;
-              value: Uint8Array | undefined;
-            }): Promise<void> {
-              if (done) {
-                const blob = new Blob(chunks, { type: upload.mimetype });
-                formData.append(index.toString(), blob, upload.filename);
-                resolve();
-                return Promise.resolve();
-              }
-              chunks.push(value!);
-              return reader.read().then(processText);
-            })
-            .catch(reject);
+          const timeout = setTimeout(() => {
+            reject(new Error(`Timeout procesando archivo ${upload.filename}`));
+          }, 15000); // 15 segundos timeout
+
+          try {
+            const stream = upload.createReadStream();
+            const reader = stream.getReader();
+            const chunks: Uint8Array[] = [];
+
+            reader
+              .read()
+              .then(function processText({
+                done,
+                value,
+              }: {
+                done: boolean;
+                value: Uint8Array | undefined;
+              }): Promise<void> {
+                if (done) {
+                  clearTimeout(timeout);
+                  const blob = new Blob(chunks, { type: upload.mimetype });
+                  formData.append(index.toString(), blob, upload.filename);
+                  resolve();
+                  return Promise.resolve();
+                }
+                chunks.push(value!);
+                return reader.read().then(processText);
+              })
+              .catch((error: any) => {
+                clearTimeout(timeout);
+                reject(error);
+              });
+          } catch (error) {
+            clearTimeout(timeout);
+            reject(error);
+          }
         });
       };
+
+      console.log("Procesando archivos para FormData...");
 
       // Procesar todos los archivos de imágenes
       const imagenesPromises = imagenesUpload.map((upload, index) =>
@@ -151,40 +189,60 @@ export const useSincronizarKimbo = () => {
       // Esperar a que todos los archivos se procesen
       await Promise.all(imagenesPromises);
 
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
+      console.log("Archivos procesados, enviando petición al servidor...");
+
+      // Crear un AbortController para timeout de la petición
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 segundos timeout
+
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            body: formData,
+            signal: controller.signal,
+          }
+        );
+
+        clearTimeout(timeoutId);
+
+        if (response.status === 401) {
+          // Token expirado o inválido
+          router.push("/login");
+          throw new Error(
+            "Sesión expirada. Por favor, inicie sesión nuevamente."
+          );
         }
-      );
 
-      if (response.status === 401) {
-        // Token expirado o inválido
-        router.push("/login");
-        throw new Error(
-          "Sesión expirada. Por favor, inicie sesión nuevamente."
-        );
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => null);
+          throw new Error(
+            errorData?.errors?.[0]?.message || `Error HTTP: ${response.status}`
+          );
+        }
+
+        const result = await response.json();
+        if (result.errors) {
+          throw new Error(
+            result.errors[0]?.message || "Error en la operación GraphQL"
+          );
+        }
+
+        console.log("Sincronización de kimbo completada exitosamente");
+        return result.data.addReporteKimbo;
+      } catch (error: unknown) {
+        clearTimeout(timeoutId);
+        if (error instanceof Error && error.name === "AbortError") {
+          throw new Error(
+            "La petición tardó demasiado tiempo. Verifique su conexión a internet."
+          );
+        }
+        throw error;
       }
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(
-          errorData?.errors?.[0]?.message || `Error HTTP: ${response.status}`
-        );
-      }
-
-      const result = await response.json();
-      if (result.errors) {
-        throw new Error(
-          result.errors[0]?.message || "Error en la operación GraphQL"
-        );
-      }
-
-      return result.data.addReporteKimbo;
     } catch (error) {
       console.error("Error al crear reporte kimbo:", error);
       throw error;

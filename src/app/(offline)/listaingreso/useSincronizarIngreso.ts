@@ -70,50 +70,91 @@ const validarInformeIngreso = (reporteIngreso: IngresoCombustibleInput) => {
   }
 };
 
-// Función para crear un objeto Upload desde un archivo base64
+// Función para crear un objeto Upload desde un archivo base64 con timeout
 const createUploadFromBase64 = async (
   base64Data: string,
   filename: string,
   mimetype: string = "application/octet-stream"
 ) => {
-  const response = await fetch(base64Data);
-  const blob = await response.blob();
-  const file = new File([blob], filename, { type: mimetype });
+  try {
+    // Agregar timeout de 10 segundos para el procesamiento de archivos
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error("Timeout procesando archivo")), 10000);
+    });
 
-  return {
-    filename: file.name,
-    mimetype: file.type,
-    encoding: "7bit",
-    createReadStream: () => {
-      const stream = new ReadableStream({
-        start(controller) {
-          file.arrayBuffer().then((buffer) => {
-            controller.enqueue(new Uint8Array(buffer));
-            controller.close();
-          });
-        },
-      });
-      return stream;
-    },
-  };
+    const fetchPromise = fetch(base64Data);
+    const response = (await Promise.race([
+      fetchPromise,
+      timeoutPromise,
+    ])) as Response;
+
+    if (!response.ok) {
+      throw new Error(`Error al procesar archivo: ${response.status}`);
+    }
+
+    const blob = await response.blob();
+    const file = new File([blob], filename, { type: mimetype });
+
+    return {
+      filename: file.name,
+      mimetype: file.type,
+      encoding: "7bit",
+      createReadStream: () => {
+        const stream = new ReadableStream({
+          start(controller) {
+            file
+              .arrayBuffer()
+              .then((buffer) => {
+                controller.enqueue(new Uint8Array(buffer));
+                controller.close();
+              })
+              .catch((error) => {
+                controller.error(error);
+              });
+          },
+        });
+        return stream;
+      },
+    };
+  } catch (error) {
+    console.error("Error procesando archivo base64:", error);
+    throw new Error(
+      `Error procesando archivo ${filename}: ${
+        error instanceof Error ? error.message : "Error desconocido"
+      }`
+    );
+  }
 };
 
-// Función para transformar archivos a formato Upload
+// Función para transformar archivos a formato Upload con timeout
 const transformToUpload = async (fileData: any): Promise<any> => {
-  if (typeof fileData === "string") {
-    // Si es un string base64, crear Upload con nombre por defecto
-    return createUploadFromBase64(fileData, "archivo.pdf", "application/pdf");
-  } else if (fileData && typeof fileData === "object") {
-    if ("data" in fileData && "filename" in fileData) {
-      // Si es un objeto con data y filename
-      const mimetype = fileData.mimetype || "application/octet-stream";
-      return createUploadFromBase64(fileData.data, fileData.filename, mimetype);
-    } else if ("file" in fileData && fileData.file) {
-      // Si ya es un objeto Upload, devolverlo tal como está
-      return fileData.file;
+  try {
+    if (typeof fileData === "string") {
+      // Si es un string base64, crear Upload con nombre por defecto
+      return createUploadFromBase64(fileData, "archivo.pdf", "application/pdf");
+    } else if (fileData && typeof fileData === "object") {
+      if ("data" in fileData && "filename" in fileData) {
+        // Si es un objeto con data y filename
+        const mimetype = fileData.mimetype || "application/octet-stream";
+        return createUploadFromBase64(
+          fileData.data,
+          fileData.filename,
+          mimetype
+        );
+      } else if ("file" in fileData && fileData.file) {
+        // Si ya es un objeto Upload, devolverlo tal como está
+        return fileData.file;
+      }
     }
+    throw new Error("Formato de archivo no válido");
+  } catch (error) {
+    console.error("Error transformando archivo:", error);
+    throw new Error(
+      `Error transformando archivo: ${
+        error instanceof Error ? error.message : "Error desconocido"
+      }`
+    );
   }
-  throw new Error("Formato de archivo no válido");
 };
 
 export const useSincronizarIngreso = () => {
@@ -131,16 +172,34 @@ export const useSincronizarIngreso = () => {
       // Validar datos requeridos
       validarInformeIngreso(reporteIngreso);
 
-      // Transformar documentos a formato Upload
+      console.log("Iniciando procesamiento de archivos de ingreso...");
+
+      // Transformar documentos a formato Upload con timeout
+      console.log(
+        `Procesando ${reporteIngreso.documentos?.length || 0} documentos...`
+      );
       const documentosUpload = await Promise.all(
-        reporteIngreso.documentos?.map(async (doc) => {
+        reporteIngreso.documentos?.map(async (doc, index) => {
+          console.log(
+            `Procesando documento ${index + 1}/${
+              reporteIngreso.documentos?.length || 0
+            }`
+          );
           return await transformToUpload(doc);
         }) || []
       );
 
-      // Transformar imágenes a formato Upload
+      // Transformar imágenes a formato Upload con timeout
+      console.log(
+        `Procesando ${reporteIngreso.imagenes?.length || 0} imágenes...`
+      );
       const imagenesUpload = await Promise.all(
-        reporteIngreso.imagenes?.map(async (img) => {
+        reporteIngreso.imagenes?.map(async (img, index) => {
+          console.log(
+            `Procesando imagen ${index + 1}/${
+              reporteIngreso.imagenes?.length || 0
+            }`
+          );
           return await transformToUpload(img);
         }) || []
       );
@@ -149,6 +208,7 @@ export const useSincronizarIngreso = () => {
       let guiaRemisionUpload: any = null;
       if (reporteIngreso.guia_remision) {
         try {
+          console.log("Procesando guía de remisión...");
           guiaRemisionUpload = await transformToUpload(
             reporteIngreso.guia_remision
           );
@@ -157,6 +217,8 @@ export const useSincronizarIngreso = () => {
           guiaRemisionUpload = null;
         }
       }
+
+      console.log("Preparando FormData...");
 
       const formData = new FormData();
       formData.append(
@@ -195,34 +257,49 @@ export const useSincronizarIngreso = () => {
 
       formData.append("map", JSON.stringify(mapObject));
 
-      // Función auxiliar para procesar un archivo y agregarlo al FormData
+      // Función auxiliar para procesar un archivo y agregarlo al FormData con timeout
       const processFile = async (upload: any, index: number): Promise<void> => {
         return new Promise((resolve, reject) => {
-          const stream = upload.createReadStream();
-          const reader = stream.getReader();
-          const chunks: Uint8Array[] = [];
+          const timeout = setTimeout(() => {
+            reject(new Error(`Timeout procesando archivo ${upload.filename}`));
+          }, 15000); // 15 segundos timeout
 
-          reader
-            .read()
-            .then(function processText({
-              done,
-              value,
-            }: {
-              done: boolean;
-              value: Uint8Array | undefined;
-            }): Promise<void> {
-              if (done) {
-                const blob = new Blob(chunks, { type: upload.mimetype });
-                formData.append(index.toString(), blob, upload.filename);
-                resolve();
-                return Promise.resolve();
-              }
-              chunks.push(value!);
-              return reader.read().then(processText);
-            })
-            .catch(reject);
+          try {
+            const stream = upload.createReadStream();
+            const reader = stream.getReader();
+            const chunks: Uint8Array[] = [];
+
+            reader
+              .read()
+              .then(function processText({
+                done,
+                value,
+              }: {
+                done: boolean;
+                value: Uint8Array | undefined;
+              }): Promise<void> {
+                if (done) {
+                  clearTimeout(timeout);
+                  const blob = new Blob(chunks, { type: upload.mimetype });
+                  formData.append(index.toString(), blob, upload.filename);
+                  resolve();
+                  return Promise.resolve();
+                }
+                chunks.push(value!);
+                return reader.read().then(processText);
+              })
+              .catch((error: any) => {
+                clearTimeout(timeout);
+                reject(error);
+              });
+          } catch (error) {
+            clearTimeout(timeout);
+            reject(error);
+          }
         });
       };
+
+      console.log("Procesando archivos para FormData...");
 
       // Procesar todos los archivos de documentos
       const documentosPromises = documentosUpload.map((upload, index) =>
@@ -249,41 +326,61 @@ export const useSincronizarIngreso = () => {
       }
       await Promise.all(allPromises);
 
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
+      console.log("Archivos procesados, enviando petición al servidor...");
+
+      // Crear un AbortController para timeout de la petición
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 segundos timeout
+
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            body: formData,
+            signal: controller.signal,
+          }
+        );
+
+        clearTimeout(timeoutId);
+
+        if (response.status === 401) {
+          // Token expirado o inválido
+          router.push("/login");
+          throw new Error(
+            "Sesión expirada. Por favor, inicie sesión nuevamente."
+          );
         }
-      );
 
-      if (response.status === 401) {
-        // Token expirado o inválido
-        router.push("/login");
-        throw new Error(
-          "Sesión expirada. Por favor, inicie sesión nuevamente."
-        );
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => null);
+          throw new Error(
+            errorData?.errors?.[0]?.message || `Error HTTP: ${response.status}`
+          );
+        }
+
+        const result = await response.json();
+
+        if (result.errors) {
+          throw new Error(
+            result.errors[0]?.message || "Error en la operación GraphQL"
+          );
+        }
+
+        console.log("Sincronización de ingreso completada exitosamente");
+        return result.data.addIngresoCombustible;
+      } catch (error: unknown) {
+        clearTimeout(timeoutId);
+        if (error instanceof Error && error.name === "AbortError") {
+          throw new Error(
+            "La petición tardó demasiado tiempo. Verifique su conexión a internet."
+          );
+        }
+        throw error;
       }
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(
-          errorData?.errors?.[0]?.message || `Error HTTP: ${response.status}`
-        );
-      }
-
-      const result = await response.json();
-
-      if (result.errors) {
-        throw new Error(
-          result.errors[0]?.message || "Error en la operación GraphQL"
-        );
-      }
-
-      return result.data.addIngresoCombustible;
     } catch (error) {
       console.error("Error al crear informe completo:", error);
       throw error;

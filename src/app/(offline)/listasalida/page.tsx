@@ -195,7 +195,7 @@ export default function ListaSalidaPage() {
     }
   };
 
-  // Convertir los archivos base64 a Promises de File
+  // Convertir los archivos base64 a Promises de File con timeout
   const archivosFiltrados = (
     archivos: {
       id?: string;
@@ -213,58 +213,101 @@ export default function ListaSalidaPage() {
       return Promise.all(
         archivos
           ?.filter((archivo) => !archivosEliminados.includes(archivo.id || ""))
-          .map(async (archivo) => {
-            if (archivo.file && "data" in archivo.file) {
-              const base64Data =
-                (archivo.file as any).data.split(",")[1] ||
-                (archivo.file as any).data;
-              const byteCharacters = atob(base64Data);
-              const byteArrays = [];
+          .map(async (archivo, index) => {
+            try {
+              console.log(
+                `Procesando archivo ${index + 1}/${archivos.length}: ${
+                  archivo.file?.filename || "sin nombre"
+                }`
+              );
 
-              for (
-                let offset = 0;
-                offset < byteCharacters.length;
-                offset += 512
-              ) {
-                const slice = byteCharacters.slice(offset, offset + 512);
-                const byteNumbers = new Array(slice.length);
+              if (archivo.file && "data" in archivo.file) {
+                const base64Data =
+                  (archivo.file as any).data.split(",")[1] ||
+                  (archivo.file as any).data;
 
-                for (let i = 0; i < slice.length; i++) {
-                  byteNumbers[i] = slice.charCodeAt(i);
-                }
+                // Crear un timeout para el procesamiento de cada archivo
+                const timeoutPromise = new Promise((_, reject) => {
+                  setTimeout(
+                    () =>
+                      reject(
+                        new Error(
+                          `Timeout procesando archivo ${archivo.file?.filename}`
+                        )
+                      ),
+                    10000
+                  );
+                });
 
-                const byteArray = new Uint8Array(byteNumbers);
-                byteArrays.push(byteArray);
+                const processPromise = (async () => {
+                  const byteCharacters = atob(base64Data);
+                  const byteArrays = [];
+
+                  for (
+                    let offset = 0;
+                    offset < byteCharacters.length;
+                    offset += 512
+                  ) {
+                    const slice = byteCharacters.slice(offset, offset + 512);
+                    const byteNumbers = new Array(slice.length);
+
+                    for (let i = 0; i < slice.length; i++) {
+                      byteNumbers[i] = slice.charCodeAt(i);
+                    }
+
+                    const byteArray = new Uint8Array(byteNumbers);
+                    byteArrays.push(byteArray);
+                  }
+
+                  const blob = new Blob(byteArrays, {
+                    type: (archivo.file as any).mimetype,
+                  });
+                  const file = new File(
+                    [blob],
+                    (archivo.file as any).filename,
+                    {
+                      type: (archivo.file as any).mimetype,
+                    }
+                  );
+
+                  return {
+                    id: archivo.id,
+                    tipo: archivo.tipo || "documento",
+                    file: Promise.resolve({
+                      filename: file.name,
+                      mimetype: file.type,
+                      encoding: "binary",
+                      createReadStream: () =>
+                        file.stream() as unknown as NodeJS.ReadableStream,
+                    }),
+                  };
+                })();
+
+                return await Promise.race([processPromise, timeoutPromise]);
               }
-
-              const blob = new Blob(byteArrays, {
-                type: (archivo.file as any).mimetype,
-              });
-              const file = new File([blob], (archivo.file as any).filename, {
-                type: (archivo.file as any).mimetype,
-              });
 
               return {
                 id: archivo.id,
                 tipo: archivo.tipo || "documento",
-                file: Promise.resolve({
-                  filename: file.name,
-                  mimetype: file.type,
-                  encoding: "binary",
-                  createReadStream: () =>
-                    file.stream() as unknown as NodeJS.ReadableStream,
-                }),
+                file: null,
               };
+            } catch (error) {
+              console.error(
+                `Error procesando archivo ${archivo.file?.filename}:`,
+                error
+              );
+              throw new Error(
+                `Error procesando archivo ${
+                  archivo.file?.filename || "sin nombre"
+                }: ${
+                  error instanceof Error ? error.message : "Error desconocido"
+                }`
+              );
             }
-            return {
-              id: archivo.id,
-              tipo: archivo.tipo || "documento",
-              file: null,
-            };
           }) || []
       );
     } catch (error: any) {
-      throw new Error(error.message);
+      throw new Error(`Error procesando archivos: ${error.message}`);
     }
   };
 
@@ -280,7 +323,30 @@ export default function ListaSalidaPage() {
       return;
     }
 
-    // setSincronizando(reporteSalida.id);
+    // Verificar conexión a internet antes de iniciar
+    if (!navigator.onLine) {
+      toast.error(
+        "No hay conexión a internet. Verifique su conexión e intente nuevamente."
+      );
+      return;
+    }
+
+    // Verificación adicional de conectividad
+    try {
+      const response = await fetch("/api/health", {
+        method: "HEAD",
+        cache: "no-cache",
+        signal: AbortSignal.timeout(5000), // 5 segundos timeout
+      });
+      if (!response.ok) {
+        throw new Error("Servidor no disponible");
+      }
+    } catch (error) {
+      toast.error(
+        "No se puede conectar al servidor. Verifique su conexión a internet."
+      );
+      return;
+    }
 
     setLoadingSincronizacion((prev) => {
       const newSet = new Set(prev);
@@ -295,14 +361,40 @@ export default function ListaSalidaPage() {
       return newMap;
     });
 
+    // Crear un timeout general para toda la operación
+    const operationTimeout = setTimeout(() => {
+      setLoadingSincronizacion((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(reporteSalida.id);
+        return newSet;
+      });
+
+      setMensajesSincronizacion((prev) => {
+        const newMap = new Map(prev);
+        newMap.set(reporteSalida.id, {
+          messageError:
+            "La operación tardó demasiado tiempo. Verifique su conexión a internet.",
+          timestamp: Date.now(),
+        });
+        return newMap;
+      });
+
+      toast.error(
+        "La sincronización tardó demasiado tiempo. Verifique su conexión a internet."
+      );
+    }, 60000); // 60 segundos timeout total
+
     try {
+      console.log("Iniciando validación del informe...");
       validarInformeSalida(reporteSalida.data);
 
+      console.log("Procesando archivos...");
       let imagenes = await archivosFiltrados(reporteSalida.data.imagenes);
       let imagenesSustento = await archivosFiltrados(
         reporteSalida.data.imagenes_sustento
       );
 
+      console.log("Preparando datos para envío...");
       const salidaCombustibleParams = {
         user_id: reporteSalida.data.user_id,
         reportante_id: reporteSalida.data.reportante_id,
@@ -337,6 +429,7 @@ export default function ListaSalidaPage() {
         foto_equipo: reporteSalida.data.foto_equipo || null,
       };
 
+      console.log("Enviando datos al servidor...");
       const resultado = await createReporteSalidaCombustible(
         salidaCombustibleParams as SalidaCombustibleInput
       );
@@ -345,6 +438,10 @@ export default function ListaSalidaPage() {
         throw new Error("No se recibió respuesta del servidor");
       }
 
+      // Limpiar timeout ya que la operación fue exitosa
+      clearTimeout(operationTimeout);
+
+      console.log("Actualizando estado local...");
       // Obtener el estado más reciente de la base de datos antes de actualizar
       const reportesActuales = await getItems<ReporteSalidaLocal>(
         DBStore.REPORTES_SALIDA
@@ -374,6 +471,9 @@ export default function ListaSalidaPage() {
 
       toast.success("Informe sincronizado correctamente");
     } catch (error) {
+      // Limpiar timeout
+      clearTimeout(operationTimeout);
+
       console.error("Error al sincronizar informe:", error);
       const errorMessage =
         error instanceof Error

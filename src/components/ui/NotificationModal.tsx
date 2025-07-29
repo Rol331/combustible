@@ -1,112 +1,174 @@
-import { ReactNode } from "react";
-import Modal, { ModalProps } from "./Modal";
+import React from "react";
 
-export type NotificationType = "success" | "error" | "warning" | "info";
-
-interface NotificationModalProps extends Omit<ModalProps, "children"> {
-  type: NotificationType;
+interface NotificationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
   message: string;
-  description?: string;
-  icon?: ReactNode;
-  confirmText?: string;
-  cancelText?: string;
-  onConfirm?: () => void;
-  onCancel?: () => void;
-  showActions?: boolean;
+  type: "success" | "error" | "info" | "warning";
+  showProgress?: boolean;
+  progress?: number;
+  progressMessage?: string;
 }
 
-const TYPE_STYLES: Record<NotificationType, { icon: string; color: string }> = {
-  success: {
-    icon: "M5 13l4 4L19 7",
-    color: "text-green-500",
-  },
-  error: {
-    icon: "M6 18L18 6M6 6l12 12",
-    color: "text-red-500",
-  },
-  warning: {
-    icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z",
-    color: "text-yellow-500",
-  },
-  info: {
-    icon: "M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
-    color: "text-blue-500",
-  },
-};
-
 export default function NotificationModal({
-  type,
+  isOpen,
+  onClose,
+  title,
   message,
-  description,
-  icon,
-  confirmText = "Confirmar",
-  cancelText = "Cancelar",
-  onConfirm,
-  onCancel,
-  showActions = true,
-  ...modalProps
+  type,
+  showProgress = false,
+  progress = 0,
+  progressMessage = "",
 }: NotificationModalProps) {
-  const { icon: defaultIcon, color } = TYPE_STYLES[type];
+  if (!isOpen) return null;
 
-  const footer = showActions ? (
-    <div className="flex justify-end gap-3">
-      {onCancel && (
-        <button
-          onClick={onCancel}
-          className="px-4 py-2 text-sm font-medium text-gray-300 bg-gray-700 rounded-md hover:bg-gray-600 transition-colors"
-        >
-          {cancelText}
-        </button>
-      )}
-      {onConfirm && (
-        <button
-          onClick={onConfirm}
-          className={`px-4 py-2 text-sm font-medium text-[var(--text-secondary)] rounded-md transition-colors ${
-            type === "success"
-              ? "bg-green-600 hover:bg-green-700"
-              : type === "error"
-              ? "bg-red-600 hover:bg-red-700"
-              : type === "warning"
-              ? "bg-yellow-600 hover:bg-yellow-700"
-              : "bg-blue-600 hover:bg-blue-700"
-          }`}
-        >
-          {confirmText}
-        </button>
-      )}
-    </div>
-  ) : null;
-
-  return (
-    <Modal
-      size="sm"
-      showCloseButton={false}
-      closeOnClickOutside={false}
-      closeOnEsc={false}
-      footer={footer}
-      {...modalProps}
-    >
-      <div className="flex flex-col items-center text-center">
-        <div className={`w-12 h-12 rounded-full flex items-center justify-center ${color} mb-4`}>
-          {icon || (
+  const getIcon = () => {
+    switch (type) {
+      case "success":
+        return (
+          <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100">
             <svg
-              className="w-6 h-6"
+              className="h-6 w-6 text-green-600"
               fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
               viewBox="0 0 24 24"
               stroke="currentColor"
             >
-              <path d={defaultIcon} />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M5 13l4 4L19 7"
+              />
             </svg>
-          )}
+          </div>
+        );
+      case "error":
+        return (
+          <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+            <svg
+              className="h-6 w-6 text-red-600"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </div>
+        );
+      case "warning":
+        return (
+          <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-yellow-100">
+            <svg
+              className="h-6 w-6 text-yellow-600"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"
+              />
+            </svg>
+          </div>
+        );
+      default:
+        return (
+          <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-blue-100">
+            <svg
+              className="h-6 w-6 text-blue-600"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          </div>
+        );
+    }
+  };
+
+  const getButtonColor = () => {
+    switch (type) {
+      case "success":
+        return "bg-green-600 hover:bg-green-700 focus:ring-green-500";
+      case "error":
+        return "bg-red-600 hover:bg-red-700 focus:ring-red-500";
+      case "warning":
+        return "bg-yellow-600 hover:bg-yellow-700 focus:ring-yellow-500";
+      default:
+        return "bg-blue-600 hover:bg-blue-700 focus:ring-blue-500";
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+        <div className="fixed inset-0 transition-opacity" aria-hidden="true">
+          <div className="absolute inset-0 bg-gray-500 opacity-75"></div>
         </div>
-        <h3 className="text-lg font-medium text-[var(--text-secondary)] mb-2">{message}</h3>
-        {description && (
-          <p className="text-sm text-gray-400">{description}</p>
-        )}
+
+        <span
+          className="hidden sm:inline-block sm:align-middle sm:h-screen"
+          aria-hidden="true"
+        >
+          &#8203;
+        </span>
+
+        <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+          <div className="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+            <div className="sm:flex sm:items-start">
+              <div className="mt-3 text-center sm:mt-0 sm:text-left w-full">
+                {getIcon()}
+                <div className="mt-3">
+                  <h3 className="text-lg leading-6 font-medium text-gray-900">
+                    {title}
+                  </h3>
+                  <div className="mt-2">
+                    <p className="text-sm text-gray-500">{message}</p>
+                  </div>
+
+                  {showProgress && (
+                    <div className="mt-4">
+                      <div className="flex justify-between text-sm text-gray-600 mb-1">
+                        <span>{progressMessage}</span>
+                        <span>{Math.round(progress)}%</span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div
+                          className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                          style={{ width: `${progress}%` }}
+                        ></div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+            <button
+              type="button"
+              className={`w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 text-base font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 sm:ml-3 sm:w-auto sm:text-sm ${getButtonColor()}`}
+              onClick={onClose}
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
       </div>
-    </Modal>
+    </div>
   );
-} 
+}

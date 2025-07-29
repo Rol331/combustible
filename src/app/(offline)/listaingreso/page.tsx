@@ -19,6 +19,7 @@ import { Usuario } from "@/types/tipos.types";
 import { Combustible } from "@/types/combustible.types";
 import { IngresoCombustibleInput } from "../ingreso/ingreso.type";
 import { useSincronizarIngreso } from "./useSincronizarIngreso";
+import ErrorBoundary from "@/components/common/ErrorBoundary";
 
 interface ReporteIngresoLocal {
   id: string;
@@ -42,15 +43,20 @@ export default function ListaIngresoPage() {
     []
   );
   const [isLoading, setIsLoading] = useState(true);
+  const [isClient, setIsClient] = useState(false);
   const [sincronizando, setSincronizando] = useState<string | null>(null);
   const [archivosEliminados, setArchivosEliminados] = useState<string[]>([]);
   const { createReporteIngresoCombustible } = useSincronizarIngreso();
 
-  // Estado para manejar mensajes de sincronización por ID
+  // Estado para manejar mensajes de sincronización por ID con timestamp
   const [mensajesSincronizacion, setMensajesSincronizacion] = useState<
     Map<
       string,
-      { messageError?: string; messageSuccess?: string; timestamp: number }
+      {
+        messageError?: string;
+        messageSuccess?: string;
+        timestamp: number;
+      }
     >
   >(new Map());
 
@@ -59,9 +65,15 @@ export default function ListaIngresoPage() {
     Set<string>
   >(new Set());
 
+  // Manejar la hidratación del lado del cliente
   useEffect(() => {
-    cargarInformesLocales();
+    setIsClient(true);
   }, []);
+
+  useEffect(() => {
+    if (!isClient) return;
+    cargarInformesLocales();
+  }, [isClient]);
 
   // Limpiar mensajes de sincronización después de 8 segundos
   useEffect(() => {
@@ -87,6 +99,15 @@ export default function ListaIngresoPage() {
 
   const cargarInformesLocales = async () => {
     try {
+      setIsLoading(true);
+
+      // Verificar que IndexedDB esté disponible
+      if (typeof window === "undefined" || !window.indexedDB) {
+        console.error("IndexedDB no está disponible");
+        toast.error("La base de datos local no está disponible");
+        return;
+      }
+
       const reportes = await getItems<ReporteIngresoLocal>(
         DBStore.REPORTES_INGRESO
       );
@@ -95,7 +116,9 @@ export default function ListaIngresoPage() {
       );
     } catch (error) {
       console.error("Error al cargar informes locales:", error);
-      toast.error("Error al cargar los informes guardados");
+      toast.error(
+        "Error al cargar los informes guardados. Intente recargar la página."
+      );
     } finally {
       setIsLoading(false);
     }
@@ -165,7 +188,7 @@ export default function ListaIngresoPage() {
     }
   };
 
-  // Convertir los archivos base64 a Promises de File
+  // Convertir los archivos base64 a Promises de File con timeout
   const archivosFiltrados = (
     archivos: {
       id?: string;
@@ -183,58 +206,101 @@ export default function ListaIngresoPage() {
       return Promise.all(
         archivos
           ?.filter((archivo) => !archivosEliminados.includes(archivo.id || ""))
-          .map(async (archivo) => {
-            if (archivo.file && "data" in archivo.file) {
-              const base64Data =
-                (archivo.file as any).data.split(",")[1] ||
-                (archivo.file as any).data;
-              const byteCharacters = atob(base64Data);
-              const byteArrays = [];
+          .map(async (archivo, index) => {
+            try {
+              console.log(
+                `Procesando archivo ${index + 1}/${archivos.length}: ${
+                  archivo.file?.filename || "sin nombre"
+                }`
+              );
 
-              for (
-                let offset = 0;
-                offset < byteCharacters.length;
-                offset += 512
-              ) {
-                const slice = byteCharacters.slice(offset, offset + 512);
-                const byteNumbers = new Array(slice.length);
+              if (archivo.file && "data" in archivo.file) {
+                const base64Data =
+                  (archivo.file as any).data.split(",")[1] ||
+                  (archivo.file as any).data;
 
-                for (let i = 0; i < slice.length; i++) {
-                  byteNumbers[i] = slice.charCodeAt(i);
-                }
+                // Crear un timeout para el procesamiento de cada archivo
+                const timeoutPromise = new Promise((_, reject) => {
+                  setTimeout(
+                    () =>
+                      reject(
+                        new Error(
+                          `Timeout procesando archivo ${archivo.file?.filename}`
+                        )
+                      ),
+                    10000
+                  );
+                });
 
-                const byteArray = new Uint8Array(byteNumbers);
-                byteArrays.push(byteArray);
+                const processPromise = (async () => {
+                  const byteCharacters = atob(base64Data);
+                  const byteArrays = [];
+
+                  for (
+                    let offset = 0;
+                    offset < byteCharacters.length;
+                    offset += 512
+                  ) {
+                    const slice = byteCharacters.slice(offset, offset + 512);
+                    const byteNumbers = new Array(slice.length);
+
+                    for (let i = 0; i < slice.length; i++) {
+                      byteNumbers[i] = slice.charCodeAt(i);
+                    }
+
+                    const byteArray = new Uint8Array(byteNumbers);
+                    byteArrays.push(byteArray);
+                  }
+
+                  const blob = new Blob(byteArrays, {
+                    type: (archivo.file as any).mimetype,
+                  });
+                  const file = new File(
+                    [blob],
+                    (archivo.file as any).filename,
+                    {
+                      type: (archivo.file as any).mimetype,
+                    }
+                  );
+
+                  return {
+                    id: archivo.id,
+                    tipo: archivo.tipo || "documento",
+                    file: Promise.resolve({
+                      filename: file.name,
+                      mimetype: file.type,
+                      encoding: "binary",
+                      createReadStream: () =>
+                        file.stream() as unknown as NodeJS.ReadableStream,
+                    }),
+                  };
+                })();
+
+                return await Promise.race([processPromise, timeoutPromise]);
               }
-
-              const blob = new Blob(byteArrays, {
-                type: (archivo.file as any).mimetype,
-              });
-              const file = new File([blob], (archivo.file as any).filename, {
-                type: (archivo.file as any).mimetype,
-              });
 
               return {
                 id: archivo.id,
                 tipo: archivo.tipo || "documento",
-                file: Promise.resolve({
-                  filename: file.name,
-                  mimetype: file.type,
-                  encoding: "binary",
-                  createReadStream: () =>
-                    file.stream() as unknown as NodeJS.ReadableStream,
-                }),
+                file: null,
               };
+            } catch (error) {
+              console.error(
+                `Error procesando archivo ${archivo.file?.filename}:`,
+                error
+              );
+              throw new Error(
+                `Error procesando archivo ${
+                  archivo.file?.filename || "sin nombre"
+                }: ${
+                  error instanceof Error ? error.message : "Error desconocido"
+                }`
+              );
             }
-            return {
-              id: archivo.id,
-              tipo: archivo.tipo || "documento",
-              file: null,
-            };
           }) || []
       );
     } catch (error: any) {
-      throw new Error(error.message);
+      throw new Error(`Error procesando archivos: ${error.message}`);
     }
   };
 
@@ -250,7 +316,30 @@ export default function ListaIngresoPage() {
       return;
     }
 
-    // setSincronizando(reporteIngreso.id);
+    // Verificar conexión a internet antes de iniciar
+    if (!navigator.onLine) {
+      toast.error(
+        "No hay conexión a internet. Verifique su conexión e intente nuevamente."
+      );
+      return;
+    }
+
+    // Verificación adicional de conectividad
+    try {
+      const response = await fetch("/api/health", {
+        method: "HEAD",
+        cache: "no-cache",
+        signal: AbortSignal.timeout(5000), // 5 segundos timeout
+      });
+      if (!response.ok) {
+        throw new Error("Servidor no disponible");
+      }
+    } catch (error) {
+      toast.error(
+        "No se puede conectar al servidor. Verifique su conexión a internet."
+      );
+      return;
+    }
 
     setLoadingSincronizacion((prev) => {
       const newSet = new Set(prev);
@@ -265,12 +354,38 @@ export default function ListaIngresoPage() {
       return newMap;
     });
 
+    // Crear un timeout general para toda la operación
+    const operationTimeout = setTimeout(() => {
+      setLoadingSincronizacion((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(reporteIngreso.id);
+        return newSet;
+      });
+
+      setMensajesSincronizacion((prev) => {
+        const newMap = new Map(prev);
+        newMap.set(reporteIngreso.id, {
+          messageError:
+            "La operación tardó demasiado tiempo. Verifique su conexión a internet.",
+          timestamp: Date.now(),
+        });
+        return newMap;
+      });
+
+      toast.error(
+        "La sincronización tardó demasiado tiempo. Verifique su conexión a internet."
+      );
+    }, 60000); // 60 segundos timeout total
+
     try {
+      console.log("Iniciando validación del informe de ingreso...");
       validarInformeIngreso(reporteIngreso);
 
+      console.log("Procesando archivos...");
       let documentos = await archivosFiltrados(reporteIngreso.data.documentos);
       let imagenes = await archivosFiltrados(reporteIngreso.data.imagenes);
 
+      console.log("Preparando datos para envío...");
       const ingresoCombustibleParams = {
         user_id: reporteIngreso.data.user_id,
         reportante_id: reporteIngreso.data.reportante_id,
@@ -294,6 +409,7 @@ export default function ListaIngresoPage() {
         obra_id: reporteIngreso.data?.obra_id || null,
       };
 
+      console.log("Enviando datos al servidor...");
       const resultado = await createReporteIngresoCombustible(
         ingresoCombustibleParams as IngresoCombustibleInput
       );
@@ -302,6 +418,10 @@ export default function ListaIngresoPage() {
         throw new Error("No se recibió respuesta del servidor");
       }
 
+      // Limpiar timeout ya que la operación fue exitosa
+      clearTimeout(operationTimeout);
+
+      console.log("Actualizando estado local...");
       // Obtener el estado más reciente de la base de datos antes de actualizar
       const reportesActuales = await getItems<ReporteIngresoLocal>(
         DBStore.REPORTES_INGRESO
@@ -333,6 +453,9 @@ export default function ListaIngresoPage() {
 
       toast.success("Informe sincronizado correctamente");
     } catch (error) {
+      // Limpiar timeout
+      clearTimeout(operationTimeout);
+
       console.error("Error al sincronizar informe:", error);
       const errorMessage =
         error instanceof Error
@@ -364,186 +487,197 @@ export default function ListaIngresoPage() {
     return false;
   };
 
+  // No renderizar hasta que esté en el cliente
+  if (!isClient) {
+    return (
+      <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
+        <LoadingSpinner size="lg" />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      <div className="max-w-md mx-auto p-3">
-        {/* Header */}
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="flex items-center gap-1">
-            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-green-500 font-bold">
-              <ClipboardDocumentListIcon className="w-4 h-4" />
+    <ErrorBoundary>
+      <div className="min-h-screen bg-gray-900 text-white">
+        <div className="max-w-md mx-auto p-3">
+          {/* Header */}
+          <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
+            <div className="flex items-center gap-1">
+              <div className="bg-gray-800 px-2 py-0.5 rounded-md text-green-500 font-bold">
+                <ClipboardDocumentListIcon className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-semibold text-white">
+                  Reportes de Ingreso Guardados
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="text-xs font-semibold text-white">
-                Reportes de Ingreso Guardados
-              </span>
-            </div>
+            <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
+              <HomeIcon className="w-4 h-4 text-gray-300" />
+            </Link>
           </div>
-          <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
-            <HomeIcon className="w-4 h-4 text-gray-300" />
-          </Link>
-        </div>
 
-        {isLoading ? (
-          <div className="flex justify-center items-center h-64">
-            <LoadingSpinner size="lg" />
-          </div>
-        ) : reportesIngreso.length === 0 ? (
-          <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
-            <p className="text-gray-400 text-xs">No hay informes guardados</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {reportesIngreso.map((reporteIngreso) => (
-              <div
-                key={reporteIngreso.id}
-                className="bg-gray-800 border border-gray-800 rounded-lg p-3 shadow-sm hover:shadow-md transition-all duration-300"
-              >
-                <div className="flex flex-col space-y-2">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      {/* codigo de salida de combustible */}
-                      <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
-                        <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse mr-1.5"></div>
-                        <span className="text-xs font-bold text-gray-200 tracking-wider">
-                          {reporteIngreso.codigo
-                            ? "RI" +
-                              String(reporteIngreso.codigo).padStart(3, "0")
-                            : reporteIngreso.id || "RIXXX"}
-                        </span>
+          {isLoading ? (
+            <div className="flex justify-center items-center h-64">
+              <LoadingSpinner size="lg" />
+            </div>
+          ) : reportesIngreso.length === 0 ? (
+            <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
+              <p className="text-gray-400 text-xs">No hay informes guardados</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {reportesIngreso.map((reporteIngreso) => (
+                <div
+                  key={reporteIngreso.id}
+                  className="bg-gray-800 border border-gray-800 rounded-lg p-3 shadow-sm hover:shadow-md transition-all duration-300"
+                >
+                  <div className="flex flex-col space-y-2">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        {/* codigo de salida de combustible */}
+                        <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
+                          <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse mr-1.5"></div>
+                          <span className="text-xs font-bold text-gray-200 tracking-wider">
+                            {reporteIngreso.codigo
+                              ? "RI" +
+                                String(reporteIngreso.codigo).padStart(3, "0")
+                              : reporteIngreso.id || "RIXXX"}
+                          </span>
+                        </div>
+
+                        <h3 className="text-xs font-medium text-white">
+                          {reporteIngreso.reportante?.nombres}{" "}
+                          {reporteIngreso.reportante?.apellidos}
+                        </h3>
+
+                        <p className="text-xs text-gray-400">
+                          {new Date(reporteIngreso.fecha).toLocaleString()}
+                        </p>
+
+                        <p className="text-xs text-gray-400">
+                          {reporteIngreso.combustible.nombre}:{" "}
+                          {reporteIngreso.cantidad_galones} galones
+                        </p>
+
+                        {reporteIngreso.codigo_ordenes_compra &&
+                          reporteIngreso.codigo_ordenes_compra?.filter(
+                            (oc) => oc !== ""
+                          ).length > 0 && (
+                            <p className="text-xs text-gray-400">
+                              OC:{" "}
+                              {reporteIngreso.codigo_ordenes_compra.join(", ")}
+                            </p>
+                          )}
                       </div>
-
-                      <h3 className="text-xs font-medium text-white">
-                        {reporteIngreso.reportante?.nombres}{" "}
-                        {reporteIngreso.reportante?.apellidos}
-                      </h3>
-
-                      <p className="text-xs text-gray-400">
-                        {new Date(reporteIngreso.fecha).toLocaleString()}
-                      </p>
-
-                      <p className="text-xs text-gray-400">
-                        {reporteIngreso.combustible.nombre}:{" "}
-                        {reporteIngreso.cantidad_galones} galones
-                      </p>
-
-                      {reporteIngreso.codigo_ordenes_compra &&
-                        reporteIngreso.codigo_ordenes_compra?.filter(
-                          (oc) => oc !== ""
-                        ).length > 0 && (
-                          <p className="text-xs text-gray-400">
-                            OC:{" "}
-                            {reporteIngreso.codigo_ordenes_compra.join(", ")}
-                          </p>
-                        )}
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md ${
-                        reporteIngreso.estado === "sincronizado"
-                          ? "bg-emerald-900/50 text-emerald-400 border border-emerald-800"
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-medium rounded-md ${
+                          reporteIngreso.estado === "sincronizado"
+                            ? "bg-emerald-900/50 text-emerald-400 border border-emerald-800"
+                            : reporteIngreso.estado === "error"
+                            ? "bg-red-900/50 text-red-400 border border-red-800"
+                            : "bg-yellow-900/50 text-yellow-400 border border-yellow-800"
+                        }`}
+                      >
+                        {reporteIngreso.estado === "sincronizado"
+                          ? "Sincronizado"
                           : reporteIngreso.estado === "error"
-                          ? "bg-red-900/50 text-red-400 border border-red-800"
-                          : "bg-yellow-900/50 text-yellow-400 border border-yellow-800"
-                      }`}
-                    >
-                      {reporteIngreso.estado === "sincronizado"
-                        ? "Sincronizado"
-                        : reporteIngreso.estado === "error"
-                        ? "Error"
-                        : "Pendiente"}
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-gray-400 line-clamp-2">
-                    {reporteIngreso.notas}
-                  </p>
-
-                  {/* Mensajes de sincronización */}
-                  {mensajesSincronizacion.has(reporteIngreso.id) && (
-                    <div className="mt-2">
-                      {mensajesSincronizacion.get(reporteIngreso.id)
-                        ?.messageSuccess && (
-                        <div className="bg-emerald-900/20 border border-emerald-800/50 rounded-md p-2">
-                          <p className="text-xs text-emerald-400">
-                            ✓{" "}
-                            {
-                              mensajesSincronizacion.get(reporteIngreso.id)
-                                ?.messageSuccess
-                            }
-                          </p>
-                        </div>
-                      )}
-                      {mensajesSincronizacion.get(reporteIngreso.id)
-                        ?.messageError && (
-                        <div className="bg-red-900/20 border border-red-800/50 rounded-md p-2">
-                          <p className="text-xs text-red-400">
-                            ✗{" "}
-                            {
-                              mensajesSincronizacion.get(reporteIngreso.id)
-                                ?.messageError
-                            }
-                          </p>
-                        </div>
-                      )}
+                          ? "Error"
+                          : "Pendiente"}
+                      </span>
                     </div>
-                  )}
 
-                  <div className="flex justify-end gap-1.5">
-                    {reporteIngreso.estado !== "sincronizado" && (
+                    <p className="text-xs text-gray-400 line-clamp-2">
+                      {reporteIngreso.notas}
+                    </p>
+
+                    {/* Mensajes de sincronización */}
+                    {mensajesSincronizacion.has(reporteIngreso.id) && (
+                      <div className="mt-2">
+                        {mensajesSincronizacion.get(reporteIngreso.id)
+                          ?.messageSuccess && (
+                          <div className="bg-emerald-900/20 border border-emerald-800/50 rounded-md p-2">
+                            <p className="text-xs text-emerald-400">
+                              ✓{" "}
+                              {
+                                mensajesSincronizacion.get(reporteIngreso.id)
+                                  ?.messageSuccess
+                              }
+                            </p>
+                          </div>
+                        )}
+                        {mensajesSincronizacion.get(reporteIngreso.id)
+                          ?.messageError && (
+                          <div className="bg-red-900/20 border border-red-800/50 rounded-md p-2">
+                            <p className="text-xs text-red-400">
+                              ✗{" "}
+                              {
+                                mensajesSincronizacion.get(reporteIngreso.id)
+                                  ?.messageError
+                              }
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex justify-end gap-1.5">
+                      {reporteIngreso.estado !== "sincronizado" && (
+                        <Button
+                          variant="info"
+                          light
+                          size="sm"
+                          onClick={() => editarInforme(reporteIngreso)}
+                          className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                        >
+                          <PencilIcon className="w-3.5 h-3.5" />
+                          <span>Editar</span>
+                        </Button>
+                      )}
+                      {reporteIngreso.estado === "pendiente" && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => sincronizarInforme(reporteIngreso)}
+                          disabled={
+                            !user || getLoadingSincronizacion(reporteIngreso.id)
+                          }
+                          className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 cursor-pointer"
+                        >
+                          {getLoadingSincronizacion(reporteIngreso.id) ? (
+                            <>
+                              <LoadingSpinner size="sm" />
+                              <span>Sincronizando...</span>
+                            </>
+                          ) : !user ? (
+                            <>
+                              <span>Iniciar sesión para sincronizar</span>
+                            </>
+                          ) : (
+                            <>
+                              <ArrowPathIcon className="w-3.5 h-3.5" />
+                              <span>Sincronizar</span>
+                            </>
+                          )}
+                        </Button>
+                      )}
                       <Button
-                        variant="info"
+                        variant="danger"
                         light
                         size="sm"
-                        onClick={() => editarInforme(reporteIngreso)}
-                        className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                        onClick={() => eliminarInforme(reporteIngreso.id)}
+                        className="p-1.5 bg-gray-900 text-red-400 hover:bg-gray-700 cursor-pointer"
                       >
-                        <PencilIcon className="w-3.5 h-3.5" />
-                        <span>Editar</span>
+                        <TrashIcon className="w-3.5 h-3.5" />
                       </Button>
-                    )}
-                    {reporteIngreso.estado === "pendiente" && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => sincronizarInforme(reporteIngreso)}
-                        disabled={
-                          !user || getLoadingSincronizacion(reporteIngreso.id)
-                        }
-                        className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 cursor-pointer"
-                      >
-                        {getLoadingSincronizacion(reporteIngreso.id) ? (
-                          <>
-                            <LoadingSpinner size="sm" />
-                            <span>Sincronizando...</span>
-                          </>
-                        ) : !user ? (
-                          <>
-                            <span>Iniciar sesión para sincronizar</span>
-                          </>
-                        ) : (
-                          <>
-                            <ArrowPathIcon className="w-3.5 h-3.5" />
-                            <span>Sincronizar</span>
-                          </>
-                        )}
-                      </Button>
-                    )}
-                    <Button
-                      variant="danger"
-                      light
-                      size="sm"
-                      onClick={() => eliminarInforme(reporteIngreso.id)}
-                      className="p-1.5 bg-gray-900 text-red-400 hover:bg-gray-700 cursor-pointer"
-                    >
-                      <TrashIcon className="w-3.5 h-3.5" />
-                    </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </ErrorBoundary>
   );
 }

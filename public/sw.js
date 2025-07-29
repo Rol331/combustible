@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v33";
-const API_CACHE_NAME = "inacombustible-api-cache-v34";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v33";
+const CACHE_NAME = "inacombustible-cache-v34";
+const API_CACHE_NAME = "inacombustible-api-cache-v35";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v34";
 
 // Función para limpiar todas las caches antiguas
 const clearAllOldCaches = async () => {
@@ -130,7 +130,9 @@ const offlineRoutes = [
 
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
-  console.log("Iniciando instalación del Service Worker v33");
+  console.log(
+    "Iniciando instalación del Service Worker v34 - Con mejoras de sincronización"
+  );
 
   event.waitUntil(
     (async () => {
@@ -320,6 +322,54 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Para peticiones GraphQL, usar Network First sin caché para evitar problemas de sincronización
+  if (url.pathname.includes("/graphql")) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          // Solo cachear respuestas exitosas de consultas GET (no mutaciones)
+          if (response.ok && event.request.method === "POST") {
+            try {
+              // Intentar leer el body para verificar si es una mutación
+              const clonedRequest = event.request.clone();
+              clonedRequest
+                .text()
+                .then((body) => {
+                  if (body && !body.includes("mutation")) {
+                    // Solo cachear consultas, no mutaciones
+                    const responseToCache = response.clone();
+                    caches.open(API_CACHE_NAME).then((cache) => {
+                      cache.put(event.request, responseToCache);
+                    });
+                  }
+                })
+                .catch(() => {
+                  // Si no se puede leer el body, no cachear
+                });
+            } catch (error) {
+              // Si hay error, no cachear
+            }
+          }
+          return response;
+        })
+        .catch((error) => {
+          console.error("Error en petición GraphQL:", error);
+          // Para GraphQL, siempre intentar red de nuevo, no usar caché
+          return new Response(
+            JSON.stringify({
+              error: "Error de conexión",
+              details: error.message,
+            }),
+            {
+              status: 503,
+              headers: { "Content-Type": "application/json" },
+            }
+          );
+        })
+    );
+    return;
+  }
+
   // Para otras rutas, usar estrategia Network First con caché
   event.respondWith(
     fetch(event.request)
@@ -384,7 +434,9 @@ self.addEventListener("fetch", (event) => {
 
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
-  console.log("Service Worker activado v33 - Forzando actualización");
+  console.log(
+    "Service Worker activado v34 - Con mejoras de sincronización - Forzando actualización"
+  );
 
   event.waitUntil(
     (async () => {

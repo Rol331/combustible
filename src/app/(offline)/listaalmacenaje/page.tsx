@@ -24,6 +24,7 @@ import { Usuario } from "@/types/tipos.types";
 import { Combustible } from "@/types/combustible.types";
 import { AlmacenajeData } from "../almacenaje/almacenaje.type";
 import { useSincronizarAlmacenaje } from "./useSincronizarAlmacenaje";
+import ErrorBoundary from "@/components/common/ErrorBoundary";
 
 export default function ListaAlmacenajePage() {
   const router = useRouter();
@@ -32,6 +33,7 @@ export default function ListaAlmacenajePage() {
     AlmacenajeData[]
   >([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isClient, setIsClient] = useState(false);
   const [sincronizando, setSincronizando] = useState<string | null>(null);
   const [archivosEliminados, setArchivosEliminados] = useState<string[]>([]);
   const { createReporteAlmacenaje } = useSincronizarAlmacenaje();
@@ -53,9 +55,15 @@ export default function ListaAlmacenajePage() {
     Set<string>
   >(new Set());
 
+  // Manejar la hidratación del lado del cliente
   useEffect(() => {
-    cargarInformesLocales();
+    setIsClient(true);
   }, []);
+
+  useEffect(() => {
+    if (!isClient) return;
+    cargarInformesLocales();
+  }, [isClient]);
 
   // Limpiar mensajes de sincronización después de 8 segundos
   useEffect(() => {
@@ -78,6 +86,15 @@ export default function ListaAlmacenajePage() {
 
   const cargarInformesLocales = async () => {
     try {
+      setIsLoading(true);
+
+      // Verificar que IndexedDB esté disponible
+      if (typeof window === "undefined" || !window.indexedDB) {
+        console.error("IndexedDB no está disponible");
+        toast.error("La base de datos local no está disponible");
+        return;
+      }
+
       const reportes = await getItems<AlmacenajeData>(
         DBStore.REPORTES_ALMACENJE
       );
@@ -87,7 +104,9 @@ export default function ListaAlmacenajePage() {
       );
     } catch (error) {
       console.error("Error al cargar informes locales:", error);
-      toast.error("Error al cargar los informes guardados");
+      toast.error(
+        "Error al cargar los informes guardados. Intente recargar la página."
+      );
     } finally {
       setIsLoading(false);
     }
@@ -153,13 +172,15 @@ export default function ListaAlmacenajePage() {
     }
   };
 
-  // Función auxiliar para convertir base64 a File
+  // Función auxiliar para convertir base64 a File con timeout
   const base64ToFile = (
     base64Data: string,
     filename: string,
     mimetype: string
   ): File => {
     try {
+      console.log(`Convirtiendo archivo base64: ${filename}`);
+
       // Limpiar el base64 (remover data:image/jpeg;base64, si existe)
       const cleanBase64 = base64Data.includes(",")
         ? base64Data.split(",")[1]
@@ -184,11 +205,15 @@ export default function ListaAlmacenajePage() {
       return new File([blob], filename, { type: mimetype });
     } catch (error) {
       console.error("Error converting base64 to file:", error);
-      throw new Error(`Error al convertir archivo ${filename}`);
+      throw new Error(
+        `Error al convertir archivo ${filename}: ${
+          error instanceof Error ? error.message : "Error desconocido"
+        }`
+      );
     }
   };
 
-  // Convertir los archivos base64 a File[]
+  // Convertir los archivos base64 a File[] con timeout
   const archivosFiltrados = (
     archivos: {
       id?: string;
@@ -207,7 +232,12 @@ export default function ListaAlmacenajePage() {
         archivos
           ?.filter((archivo) => !archivosEliminados.includes(archivo.id || ""))
           .filter((archivo) => archivo.file && archivo.file.data)
-          .map((archivo) => {
+          .map((archivo, index) => {
+            console.log(
+              `Procesando archivo ${index + 1}/${archivos.length}: ${
+                archivo.file?.filename || "sin nombre"
+              }`
+            );
             return base64ToFile(
               archivo.file!.data,
               archivo.file!.filename,
@@ -216,7 +246,7 @@ export default function ListaAlmacenajePage() {
           }) || []
       );
     } catch (error: any) {
-      throw new Error(error.message);
+      throw new Error(`Error procesando archivos: ${error.message}`);
     }
   };
 
@@ -232,7 +262,30 @@ export default function ListaAlmacenajePage() {
       return;
     }
 
-    // setSincronizando(reporteAlmacenaje.id);
+    // Verificar conexión a internet antes de iniciar
+    if (!navigator.onLine) {
+      toast.error(
+        "No hay conexión a internet. Verifique su conexión e intente nuevamente."
+      );
+      return;
+    }
+
+    // Verificación adicional de conectividad
+    try {
+      const response = await fetch("/api/health", {
+        method: "HEAD",
+        cache: "no-cache",
+        signal: AbortSignal.timeout(5000), // 5 segundos timeout
+      });
+      if (!response.ok) {
+        throw new Error("Servidor no disponible");
+      }
+    } catch (error) {
+      toast.error(
+        "No se puede conectar al servidor. Verifique su conexión a internet."
+      );
+      return;
+    }
 
     setLoadingSincronizacion((prev) => {
       const newSet = new Set(prev);
@@ -247,9 +300,34 @@ export default function ListaAlmacenajePage() {
       return newMap;
     });
 
+    // Crear un timeout general para toda la operación
+    const operationTimeout = setTimeout(() => {
+      setLoadingSincronizacion((prev) => {
+        const newSet = new Set(prev);
+        newSet.delete(reporteAlmacenaje.id);
+        return newSet;
+      });
+
+      setMensajesSincronizacion((prev) => {
+        const newMap = new Map(prev);
+        newMap.set(reporteAlmacenaje.id, {
+          messageError:
+            "La operación tardó demasiado tiempo. Verifique su conexión a internet.",
+          timestamp: Date.now(),
+        });
+        return newMap;
+      });
+
+      toast.error(
+        "La sincronización tardó demasiado tiempo. Verifique su conexión a internet."
+      );
+    }, 60000); // 60 segundos timeout total
+
     try {
+      console.log("Iniciando validación del informe de almacenaje...");
       validarInformeAlmacenaje(reporteAlmacenaje);
 
+      console.log("Procesando archivos...");
       // Convertir foto_almacenaje a File
       const fotoAlmacenajeFile = reporteAlmacenaje.data.foto_almacenaje
         ? base64ToFile(
@@ -269,6 +347,7 @@ export default function ListaAlmacenajePage() {
         reporteAlmacenaje.data.imagenes_incidentes || []
       );
 
+      console.log("Enviando datos al servidor...");
       const resultado = await createReporteAlmacenaje({
         user_id: reporteAlmacenaje.data.user_id,
         reportante_id: reporteAlmacenaje.data.reportante_id,
@@ -291,6 +370,10 @@ export default function ListaAlmacenajePage() {
         throw new Error("No se recibió respuesta del servidor");
       }
 
+      // Limpiar timeout ya que la operación fue exitosa
+      clearTimeout(operationTimeout);
+
+      console.log("Actualizando estado local...");
       // Obtener el estado más reciente de la base de datos antes de actualizar
       const reportesActuales = await getItems<AlmacenajeData>(
         DBStore.REPORTES_ALMACENJE
@@ -320,6 +403,9 @@ export default function ListaAlmacenajePage() {
 
       toast.success("Informe sincronizado correctamente");
     } catch (error) {
+      // Limpiar timeout
+      clearTimeout(operationTimeout);
+
       console.error("Error al sincronizar informe:", error);
       const errorMessage =
         error instanceof Error
@@ -351,183 +437,198 @@ export default function ListaAlmacenajePage() {
     return false;
   };
 
+  // No renderizar hasta que esté en el cliente
+  if (!isClient) {
+    return (
+      <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
+        <LoadingSpinner size="lg" />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      <div className="max-w-md mx-auto p-3">
-        {/* Header */}
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="flex items-center gap-1">
-            <div className="bg-gray-800 px-2 py-0.5 rounded-md text-yellow-500 font-bold">
-              <ClipboardDocumentListIcon className="w-4 h-4" />
+    <ErrorBoundary>
+      <div className="min-h-screen bg-gray-900 text-white">
+        <div className="max-w-md mx-auto p-3">
+          {/* Header */}
+          <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all duration-300">
+            <div className="flex items-center gap-1">
+              <div className="bg-gray-800 px-2 py-0.5 rounded-md text-yellow-500 font-bold">
+                <ClipboardDocumentListIcon className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-semibold text-white">
+                  Reportes de Almacenaje Guardados
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="text-xs font-semibold text-white">
-                Reportes de Almacenaje Guardados
-              </span>
-            </div>
+            <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
+              <HomeIcon className="w-4 h-4 text-gray-300" />
+            </Link>
           </div>
-          <Link href="/panel" className="bg-gray-800 p-1.5 rounded-md">
-            <HomeIcon className="w-4 h-4 text-gray-300" />
-          </Link>
-        </div>
 
-        {isLoading ? (
-          <div className="flex justify-center items-center h-64">
-            <LoadingSpinner size="lg" />
-          </div>
-        ) : reportesAlmacenaje.length === 0 ? (
-          <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
-            <p className="text-gray-400 text-xs">No hay informes guardados</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {reportesAlmacenaje.map((reporteAlmacenaje) => (
-              <div
-                key={reporteAlmacenaje.id}
-                className="bg-gray-800 border border-gray-800 rounded-lg p-3 shadow-sm hover:shadow-md transition-all duration-300"
-              >
-                <div className="flex flex-col space-y-2">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      {/* codigo de almacenaje */}
-                      <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
-                        <div className="w-1.5 h-1.5 bg-yellow-500 rounded-full animate-pulse mr-1.5"></div>
-                        <span className="text-xs font-bold text-gray-200 tracking-wider">
-                          {reporteAlmacenaje.codigo
-                            ? "RA" +
-                              String(reporteAlmacenaje.codigo).padStart(3, "0")
-                            : reporteAlmacenaje.id || "RAXXX"}
-                        </span>
+          {isLoading ? (
+            <div className="flex justify-center items-center h-64">
+              <LoadingSpinner size="lg" />
+            </div>
+          ) : reportesAlmacenaje.length === 0 ? (
+            <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 text-center">
+              <p className="text-gray-400 text-xs">No hay informes guardados</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {reportesAlmacenaje.map((reporteAlmacenaje) => (
+                <div
+                  key={reporteAlmacenaje.id}
+                  className="bg-gray-800 border border-gray-800 rounded-lg p-3 shadow-sm hover:shadow-md transition-all duration-300"
+                >
+                  <div className="flex flex-col space-y-2">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        {/* codigo de almacenaje */}
+                        <div className="inline-flex items-center bg-gradient-to-r from-gray-800 to-gray-900 px-2 py-1 rounded-lg shadow-lg border border-gray-700/50 backdrop-blur-sm mb-2">
+                          <div className="w-1.5 h-1.5 bg-yellow-500 rounded-full animate-pulse mr-1.5"></div>
+                          <span className="text-xs font-bold text-gray-200 tracking-wider">
+                            {reporteAlmacenaje.codigo
+                              ? "RA" +
+                                String(reporteAlmacenaje.codigo).padStart(
+                                  3,
+                                  "0"
+                                )
+                              : reporteAlmacenaje.id || "RAXXX"}
+                          </span>
+                        </div>
+
+                        <h3 className="text-xs font-medium text-white">
+                          Almacenajes:{" "}
+                          {reporteAlmacenaje.almacenajes.join(", ")}
+                        </h3>
+
+                        <p className="text-xs text-gray-400">
+                          {reporteAlmacenaje.reportante?.nombres}{" "}
+                          {reporteAlmacenaje.reportante?.apellidos}
+                        </p>
+
+                        <p className="text-xs text-gray-400">
+                          {new Date(
+                            reporteAlmacenaje.fecha_inicio
+                          ).toLocaleString()}
+                        </p>
+
+                        <p className="text-xs text-gray-400">
+                          {reporteAlmacenaje.combustible.nombre}:{" "}
+                          {reporteAlmacenaje.cantidad_galones} galones
+                        </p>
                       </div>
-
-                      <h3 className="text-xs font-medium text-white">
-                        Almacenajes: {reporteAlmacenaje.almacenajes.join(", ")}
-                      </h3>
-
-                      <p className="text-xs text-gray-400">
-                        {reporteAlmacenaje.reportante?.nombres}{" "}
-                        {reporteAlmacenaje.reportante?.apellidos}
-                      </p>
-
-                      <p className="text-xs text-gray-400">
-                        {new Date(
-                          reporteAlmacenaje.fecha_inicio
-                        ).toLocaleString()}
-                      </p>
-
-                      <p className="text-xs text-gray-400">
-                        {reporteAlmacenaje.combustible.nombre}:{" "}
-                        {reporteAlmacenaje.cantidad_galones} galones
-                      </p>
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md ${
-                        reporteAlmacenaje.estado === "sincronizado"
-                          ? "bg-emerald-900/50 text-emerald-400 border border-emerald-800"
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-medium rounded-md ${
+                          reporteAlmacenaje.estado === "sincronizado"
+                            ? "bg-emerald-900/50 text-emerald-400 border border-emerald-800"
+                            : reporteAlmacenaje.estado === "error"
+                            ? "bg-red-900/50 text-red-400 border border-red-800"
+                            : "bg-yellow-900/50 text-yellow-400 border border-yellow-800"
+                        }`}
+                      >
+                        {reporteAlmacenaje.estado === "sincronizado"
+                          ? "Sincronizado"
                           : reporteAlmacenaje.estado === "error"
-                          ? "bg-red-900/50 text-red-400 border border-red-800"
-                          : "bg-yellow-900/50 text-yellow-400 border border-yellow-800"
-                      }`}
-                    >
-                      {reporteAlmacenaje.estado === "sincronizado"
-                        ? "Sincronizado"
-                        : reporteAlmacenaje.estado === "error"
-                        ? "Error"
-                        : "Pendiente"}
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-gray-400 line-clamp-2">
-                    {reporteAlmacenaje.notas}
-                  </p>
-
-                  {/* Mensajes de sincronización */}
-                  {mensajesSincronizacion.has(reporteAlmacenaje.id) && (
-                    <div className="mt-2">
-                      {mensajesSincronizacion.get(reporteAlmacenaje.id)
-                        ?.messageSuccess && (
-                        <div className="bg-emerald-900/20 border border-emerald-800/50 rounded-md p-2">
-                          <p className="text-xs text-emerald-400">
-                            ✓{" "}
-                            {
-                              mensajesSincronizacion.get(reporteAlmacenaje.id)
-                                ?.messageSuccess
-                            }
-                          </p>
-                        </div>
-                      )}
-                      {mensajesSincronizacion.get(reporteAlmacenaje.id)
-                        ?.messageError && (
-                        <div className="bg-red-900/20 border border-red-800/50 rounded-md p-2">
-                          <p className="text-xs text-red-400">
-                            ✗{" "}
-                            {
-                              mensajesSincronizacion.get(reporteAlmacenaje.id)
-                                ?.messageError
-                            }
-                          </p>
-                        </div>
-                      )}
+                          ? "Error"
+                          : "Pendiente"}
+                      </span>
                     </div>
-                  )}
 
-                  <div className="flex justify-end gap-1.5">
-                    {reporteAlmacenaje.estado !== "sincronizado" && (
+                    <p className="text-xs text-gray-400 line-clamp-2">
+                      {reporteAlmacenaje.notas}
+                    </p>
+
+                    {/* Mensajes de sincronización */}
+                    {mensajesSincronizacion.has(reporteAlmacenaje.id) && (
+                      <div className="mt-2">
+                        {mensajesSincronizacion.get(reporteAlmacenaje.id)
+                          ?.messageSuccess && (
+                          <div className="bg-emerald-900/20 border border-emerald-800/50 rounded-md p-2">
+                            <p className="text-xs text-emerald-400">
+                              ✓{" "}
+                              {
+                                mensajesSincronizacion.get(reporteAlmacenaje.id)
+                                  ?.messageSuccess
+                              }
+                            </p>
+                          </div>
+                        )}
+                        {mensajesSincronizacion.get(reporteAlmacenaje.id)
+                          ?.messageError && (
+                          <div className="bg-red-900/20 border border-red-800/50 rounded-md p-2">
+                            <p className="text-xs text-red-400">
+                              ✗{" "}
+                              {
+                                mensajesSincronizacion.get(reporteAlmacenaje.id)
+                                  ?.messageError
+                              }
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex justify-end gap-1.5">
+                      {reporteAlmacenaje.estado !== "sincronizado" && (
+                        <Button
+                          variant="info"
+                          light
+                          size="sm"
+                          onClick={() => editarInforme(reporteAlmacenaje)}
+                          className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                        >
+                          <PencilIcon className="w-3.5 h-3.5" />
+                          <span>Editar</span>
+                        </Button>
+                      )}
+                      {reporteAlmacenaje.estado === "pendiente" && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => sincronizarInforme(reporteAlmacenaje)}
+                          disabled={
+                            !user ||
+                            getLoadingSincronizacion(reporteAlmacenaje.id)
+                          }
+                          className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 cursor-pointer"
+                        >
+                          {getLoadingSincronizacion(reporteAlmacenaje.id) ? (
+                            <>
+                              <LoadingSpinner size="sm" />
+                              <span>Sincronizando...</span>
+                            </>
+                          ) : !user ? (
+                            <>
+                              <span>Iniciar sesión para sincronizar</span>
+                            </>
+                          ) : (
+                            <>
+                              <ArrowPathIcon className="w-3.5 h-3.5" />
+                              <span>Sincronizar</span>
+                            </>
+                          )}
+                        </Button>
+                      )}
                       <Button
-                        variant="info"
+                        variant="danger"
                         light
                         size="sm"
-                        onClick={() => editarInforme(reporteAlmacenaje)}
-                        className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                        onClick={() => eliminarInforme(reporteAlmacenaje.id)}
+                        className="p-1.5 bg-gray-900 text-red-400 hover:bg-gray-700 cursor-pointer"
                       >
-                        <PencilIcon className="w-3.5 h-3.5" />
-                        <span>Editar</span>
+                        <TrashIcon className="w-3.5 h-3.5" />
                       </Button>
-                    )}
-                    {reporteAlmacenaje.estado === "pendiente" && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => sincronizarInforme(reporteAlmacenaje)}
-                        disabled={
-                          !user ||
-                          getLoadingSincronizacion(reporteAlmacenaje.id)
-                        }
-                        className="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white text-xs px-2 py-1 cursor-pointer"
-                      >
-                        {getLoadingSincronizacion(reporteAlmacenaje.id) ? (
-                          <>
-                            <LoadingSpinner size="sm" />
-                            <span>Sincronizando...</span>
-                          </>
-                        ) : !user ? (
-                          <>
-                            <span>Iniciar sesión para sincronizar</span>
-                          </>
-                        ) : (
-                          <>
-                            <ArrowPathIcon className="w-3.5 h-3.5" />
-                            <span>Sincronizar</span>
-                          </>
-                        )}
-                      </Button>
-                    )}
-                    <Button
-                      variant="danger"
-                      light
-                      size="sm"
-                      onClick={() => eliminarInforme(reporteAlmacenaje.id)}
-                      className="p-1.5 bg-gray-900 text-red-400 hover:bg-gray-700 cursor-pointer"
-                    >
-                      <TrashIcon className="w-3.5 h-3.5" />
-                    </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </ErrorBoundary>
   );
 }

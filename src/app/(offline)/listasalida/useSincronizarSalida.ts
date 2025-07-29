@@ -99,32 +99,60 @@ const validarInformeSalida = (reporteSalida: SalidaCombustibleInput) => {
   }
 };
 
-// Función para crear un objeto Upload desde un archivo base64
+// Función para crear un objeto Upload desde un archivo base64 con timeout
 const createUploadFromBase64 = async (
   base64Data: string,
   filename: string,
   mimetype: string = "application/octet-stream"
 ) => {
-  const response = await fetch(base64Data);
-  const blob = await response.blob();
-  const file = new File([blob], filename, { type: mimetype });
+  try {
+    // Agregar timeout de 10 segundos para el procesamiento de archivos
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error("Timeout procesando archivo")), 10000);
+    });
 
-  return {
-    filename: file.name,
-    mimetype: file.type,
-    encoding: "7bit",
-    createReadStream: () => {
-      const stream = new ReadableStream({
-        start(controller) {
-          file.arrayBuffer().then((buffer) => {
-            controller.enqueue(new Uint8Array(buffer));
-            controller.close();
-          });
-        },
-      });
-      return stream;
-    },
-  };
+    const fetchPromise = fetch(base64Data);
+    const response = (await Promise.race([
+      fetchPromise,
+      timeoutPromise,
+    ])) as Response;
+
+    if (!response.ok) {
+      throw new Error(`Error al procesar archivo: ${response.status}`);
+    }
+
+    const blob = await response.blob();
+    const file = new File([blob], filename, { type: mimetype });
+
+    return {
+      filename: file.name,
+      mimetype: file.type,
+      encoding: "7bit",
+      createReadStream: () => {
+        const stream = new ReadableStream({
+          start(controller) {
+            file
+              .arrayBuffer()
+              .then((buffer) => {
+                controller.enqueue(new Uint8Array(buffer));
+                controller.close();
+              })
+              .catch((error) => {
+                controller.error(error);
+              });
+          },
+        });
+        return stream;
+      },
+    };
+  } catch (error) {
+    console.error("Error procesando archivo base64:", error);
+    throw new Error(
+      `Error procesando archivo ${filename}: ${
+        error instanceof Error ? error.message : "Error desconocido"
+      }`
+    );
+  }
 };
 
 // Función para transformar archivos a formato Upload
@@ -160,25 +188,43 @@ export const useSincronizarSalida = () => {
       // Validar datos requeridos
       validarInformeSalida(reporteSalida);
 
-      // Transformar imágenes a formato Upload
+      console.log("Iniciando procesamiento de archivos...");
+
+      // Transformar imágenes a formato Upload con timeout
       const imagenesUpload = await Promise.all(
-        reporteSalida.imagenes?.map(async (img) => {
+        reporteSalida.imagenes?.map(async (img, index) => {
+          console.log(
+            `Procesando imagen ${index + 1}/${
+              reporteSalida.imagenes?.length || 0
+            }`
+          );
           return await transformToUpload(img);
         }) || []
       );
 
-      // Transformar imágenes de sustento a formato Upload
+      console.log("Imágenes procesadas, procesando imágenes de sustento...");
+
+      // Transformar imágenes de sustento a formato Upload con timeout
       const imagenesSustentoUpload = await Promise.all(
-        reporteSalida.imagenes_sustento?.map(async (img) => {
+        reporteSalida.imagenes_sustento?.map(async (img, index) => {
+          console.log(
+            `Procesando imagen de sustento ${index + 1}/${
+              reporteSalida.imagenes_sustento?.length || 0
+            }`
+          );
           return await transformToUpload(img);
         }) || []
       );
+
+      console.log("Imágenes de sustento procesadas, procesando foto equipo...");
 
       // Transformar foto equipo a formato Upload (opcional)
       let fotoEquipoUpload = null;
       if (reporteSalida.foto_equipo) {
         fotoEquipoUpload = await transformToUpload(reporteSalida.foto_equipo);
       }
+
+      console.log("Preparando FormData...");
 
       const formData = new FormData();
       formData.append(
@@ -220,34 +266,49 @@ export const useSincronizarSalida = () => {
 
       formData.append("map", JSON.stringify(mapObject));
 
-      // Función auxiliar para procesar un archivo y agregarlo al FormData
+      // Función auxiliar para procesar un archivo y agregarlo al FormData con timeout
       const processFile = async (upload: any, index: number): Promise<void> => {
         return new Promise((resolve, reject) => {
-          const stream = upload.createReadStream();
-          const reader = stream.getReader();
-          const chunks: Uint8Array[] = [];
+          const timeout = setTimeout(() => {
+            reject(new Error(`Timeout procesando archivo ${upload.filename}`));
+          }, 15000); // 15 segundos timeout
 
-          reader
-            .read()
-            .then(function processText({
-              done,
-              value,
-            }: {
-              done: boolean;
-              value: Uint8Array | undefined;
-            }): Promise<void> {
-              if (done) {
-                const blob = new Blob(chunks, { type: upload.mimetype });
-                formData.append(index.toString(), blob, upload.filename);
-                resolve();
-                return Promise.resolve();
-              }
-              chunks.push(value!);
-              return reader.read().then(processText);
-            })
-            .catch(reject);
+          try {
+            const stream = upload.createReadStream();
+            const reader = stream.getReader();
+            const chunks: Uint8Array[] = [];
+
+            reader
+              .read()
+              .then(function processText({
+                done,
+                value,
+              }: {
+                done: boolean;
+                value: Uint8Array | undefined;
+              }): Promise<void> {
+                if (done) {
+                  clearTimeout(timeout);
+                  const blob = new Blob(chunks, { type: upload.mimetype });
+                  formData.append(index.toString(), blob, upload.filename);
+                  resolve();
+                  return Promise.resolve();
+                }
+                chunks.push(value!);
+                return reader.read().then(processText);
+              })
+              .catch((error: any) => {
+                clearTimeout(timeout);
+                reject(error);
+              });
+          } catch (error) {
+            clearTimeout(timeout);
+            reject(error);
+          }
         });
       };
+
+      console.log("Procesando archivos para FormData...");
 
       // Procesar todos los archivos de imágenes
       const imagenesPromises = imagenesUpload.map((upload, index) =>
@@ -275,41 +336,61 @@ export const useSincronizarSalida = () => {
         fotoEquipoPromise,
       ]);
 
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body: formData,
+      console.log("Archivos procesados, enviando petición al servidor...");
+
+      // Crear un AbortController para timeout de la petición
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 segundos timeout
+
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_GRAPHQL_URL}/graphql`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            body: formData,
+            signal: controller.signal,
+          }
+        );
+
+        clearTimeout(timeoutId);
+
+        if (response.status === 401) {
+          // Token expirado o inválido
+          router.push("/login");
+          throw new Error(
+            "Sesión expirada. Por favor, inicie sesión nuevamente."
+          );
         }
-      );
 
-      if (response.status === 401) {
-        // Token expirado o inválido
-        router.push("/login");
-        throw new Error(
-          "Sesión expirada. Por favor, inicie sesión nuevamente."
-        );
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => null);
+          throw new Error(
+            errorData?.errors?.[0]?.message || `Error HTTP: ${response.status}`
+          );
+        }
+
+        const result = await response.json();
+
+        if (result.errors) {
+          throw new Error(
+            result.errors[0]?.message || "Error en la operación GraphQL"
+          );
+        }
+
+        console.log("Sincronización completada exitosamente");
+        return result.data.addSalidaCombustible;
+      } catch (error: unknown) {
+        clearTimeout(timeoutId);
+        if (error instanceof Error && error.name === "AbortError") {
+          throw new Error(
+            "La petición tardó demasiado tiempo. Verifique su conexión a internet."
+          );
+        }
+        throw error;
       }
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(
-          errorData?.errors?.[0]?.message || `Error HTTP: ${response.status}`
-        );
-      }
-
-      const result = await response.json();
-
-      if (result.errors) {
-        throw new Error(
-          result.errors[0]?.message || "Error en la operación GraphQL"
-        );
-      }
-
-      return result.data.addSalidaCombustible;
     } catch (error) {
       console.error("Error al crear informe completo:", error);
       throw error;

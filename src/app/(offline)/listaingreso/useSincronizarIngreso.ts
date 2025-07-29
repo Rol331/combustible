@@ -70,6 +70,106 @@ const validarInformeIngreso = (reporteIngreso: IngresoCombustibleInput) => {
   }
 };
 
+// Función para optimizar archivos según su tipo
+const optimizeFile = async (file: File): Promise<File> => {
+  try {
+    // Detectar si es una imagen
+    const isImage = file.type.startsWith("image/");
+    const isLargeFile = file.size > 1024 * 1024; // Más de 1MB
+
+    console.log(
+      `Optimizando archivo: ${file.name} (${file.size} bytes, tipo: ${file.type})`
+    );
+
+    // Si es una imagen grande, comprimirla
+    if (isImage && isLargeFile) {
+      return await compressImage(file);
+    }
+
+    // Si es un archivo grande pero no es imagen, verificar si se puede optimizar
+    if (isLargeFile && !isImage) {
+      console.log(`Archivo grande no optimizable: ${file.name} (${file.type})`);
+    }
+
+    // Para archivos pequeños o ya optimizados, devolver tal como están
+    return file;
+  } catch (error) {
+    console.warn(`Error optimizando archivo ${file.name}:`, error);
+    return file; // Devolver archivo original si falla la optimización
+  }
+};
+
+// Función para comprimir imágenes
+const compressImage = async (
+  file: File,
+  maxWidth: number = 1920,
+  maxHeight: number = 1080,
+  quality: number = 0.7
+): Promise<File> => {
+  return new Promise((resolve) => {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d")!;
+    const img = new Image();
+
+    img.onload = () => {
+      // Calcular nuevas dimensiones manteniendo proporción
+      let { width, height } = img;
+
+      if (width > maxWidth) {
+        height = (height * maxWidth) / width;
+        width = maxWidth;
+      }
+
+      if (height > maxHeight) {
+        width = (width * maxHeight) / height;
+        height = maxHeight;
+      }
+
+      // Configurar canvas
+      canvas.width = width;
+      canvas.height = height;
+
+      // Dibujar imagen redimensionada
+      ctx.drawImage(img, 0, 0, width, height);
+
+      // Convertir a blob con compresión
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            const compressedFile = new File([blob], file.name, {
+              type: "image/jpeg",
+              lastModified: Date.now(),
+            });
+            const reductionPercent = Math.round(
+              (1 - compressedFile.size / file.size) * 100
+            );
+            console.log(
+              `Imagen comprimida: ${file.size} → ${compressedFile.size} bytes (${reductionPercent}% reducción)`
+            );
+            resolve(compressedFile);
+          } else {
+            console.warn(
+              "No se pudo comprimir la imagen, devolviendo original"
+            );
+            resolve(file);
+          }
+        },
+        "image/jpeg",
+        quality
+      );
+    };
+
+    img.onerror = () => {
+      console.warn(
+        "Error cargando imagen para compresión, devolviendo original"
+      );
+      resolve(file);
+    };
+
+    img.src = URL.createObjectURL(file);
+  });
+};
+
 // Función para crear un objeto Upload desde un archivo base64 con timeout
 const createUploadFromBase64 = async (
   base64Data: string,
@@ -93,7 +193,11 @@ const createUploadFromBase64 = async (
     }
 
     const blob = await response.blob();
-    const file = new File([blob], filename, { type: mimetype });
+    let file = new File([blob], filename, { type: mimetype });
+
+    // Optimizar el archivo si es necesario
+    console.log(`Procesando archivo: ${filename} (${file.size} bytes)`);
+    file = await optimizeFile(file);
 
     return {
       filename: file.name,
@@ -329,17 +433,21 @@ export const useSincronizarIngreso = () => {
       console.log("Archivos procesados, enviando petición al servidor...");
 
       // Crear un AbortController para timeout de la petición
-      // Aumentar timeout para manejar múltiples imágenes
+      // Aumentar timeout para manejar múltiples imágenes grandes (3MB cada una)
       const totalFiles =
         documentosUpload.length +
         imagenesUpload.length +
         (guiaRemisionUpload ? 1 : 0);
-      const timeoutPerFile = 5000; // 5 segundos por archivo
-      const baseTimeout = 30000; // 30 segundos base
-      const dynamicTimeout = Math.max(baseTimeout, totalFiles * timeoutPerFile);
+
+      // Para archivos de 3MB, necesitamos más tiempo
+      const fileSizeMB = 3; // Tamaño estimado por archivo
+      const totalSizeMB = totalFiles * fileSizeMB;
+      const timeoutPerMB = 10000; // 10 segundos por MB
+      const baseTimeout = 60000; // 60 segundos base
+      const dynamicTimeout = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
       console.log(
-        `Timeout configurado: ${dynamicTimeout}ms para ${totalFiles} archivos`
+        `Timeout configurado: ${dynamicTimeout}ms para ${totalFiles} archivos (${totalSizeMB}MB total)`
       );
 
       const controller = new AbortController();

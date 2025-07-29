@@ -909,12 +909,14 @@ function SalidaForm() {
 
       let combustibleRelacionado = false;
 
-      if (salidaCombustible.combustible_id) {
-        combustibleRelacionado = recurso?.combustible_ids?.includes(
-          salidaCombustible.combustible_id
-        );
+      if (salidaCombustible?.combustible_id) {
+        if (recurso?.combustible_ids) {
+          combustibleRelacionado = recurso?.combustible_ids?.includes(
+            salidaCombustible.combustible_id
+          );
+        }
       } else {
-        if (recurso?.combustible_ids?.length > 0) {
+        if (recurso?.combustible_ids && recurso?.combustible_ids?.length > 0) {
           combustibleRelacionado = combustibles.some((combustible) =>
             recurso?.combustible_ids?.includes(combustible.id)
           );
@@ -934,6 +936,7 @@ function SalidaForm() {
     let combustible_id = salidaCombustible.combustible_id || "";
 
     if (
+      recurso?.combustible_ids &&
       recurso?.combustible_ids?.length &&
       recurso?.combustible_ids?.length > 0
     ) {

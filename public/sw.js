@@ -1,10 +1,16 @@
-const CACHE_NAME = "inacombustible-cache-v29";
-const API_CACHE_NAME = "inacombustible-api-cache-v30";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v29";
+const CACHE_NAME = "inacombustible-cache-v30";
+const API_CACHE_NAME = "inacombustible-api-cache-v31";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v30";
 
 // Función helper para manejar rutas con parámetros
 const handleRouteWithParams = async (request, url, path) => {
-  // Primero intentar fetch directo
+  // Primero buscar en cache (para funcionar offline)
+  const cachedResponse = await caches.match(request);
+  if (cachedResponse) {
+    return cachedResponse;
+  }
+
+  // Si no hay en cache, intentar fetch directo (solo si hay internet)
   try {
     const response = await fetch(request);
     if (response && response.status === 200) {
@@ -14,25 +20,42 @@ const handleRouteWithParams = async (request, url, path) => {
       return response;
     }
   } catch (error) {
-    console.log("Fetch falló para:", url.href);
+    console.log("Fetch falló para:", url.href, "- intentando ruta base");
   }
 
-  // Si falla, buscar en cache
-  const cachedResponse = await caches.match(request);
-  if (cachedResponse) {
-    return cachedResponse;
-  }
-
-  // Si no hay en cache, buscar ruta base
+  // Si falla fetch o no hay internet, buscar ruta base
   if (url.search) {
     const baseUrl = new URL(path, url.origin);
     const baseResponse = await caches.match(baseUrl);
     if (baseResponse) {
+      console.log("Sirviendo ruta base para:", url.href);
       return baseResponse;
     }
   }
 
   return null;
+};
+
+// Función para precargar rutas comunes con parámetros
+const precacheCommonEditRoutes = async (cache) => {
+  const commonEditRoutes = [
+    "/ingreso?edit=common",
+    "/salida?edit=common",
+    "/kimbo?edit=common",
+    "/almacenaje?edit=common",
+  ];
+
+  for (const route of commonEditRoutes) {
+    try {
+      const response = await fetch(route);
+      if (response && response.status === 200) {
+        await cache.put(route, response.clone());
+        console.log("Precachead:", route);
+      }
+    } catch (error) {
+      console.log("No se pudo precachear:", route);
+    }
+  }
 };
 
 // URLs a cachear - incluyendo explícitamente archivos CSS
@@ -82,12 +105,14 @@ const offlineRoutes = [
 
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
-  console.log("Iniciando instalación del Service Worker v29");
+  console.log("Iniciando instalación del Service Worker v30");
 
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
+    caches.open(CACHE_NAME).then(async (cache) => {
       console.log("Cache abierto, intentando cachear recursos");
-      return Promise.all(
+
+      // Cachear URLs básicas
+      await Promise.all(
         urlsToCache.map((url) => {
           console.log(`Intentando cachear: ${url}`);
           return cache.add(url).catch((error) => {
@@ -96,6 +121,13 @@ self.addEventListener("install", (event) => {
           });
         })
       );
+
+      // Intentar precargar rutas de edición comunes
+      try {
+        await precacheCommonEditRoutes(cache);
+      } catch (error) {
+        console.log("Error precargando rutas de edición:", error);
+      }
     })
   );
 
@@ -165,6 +197,12 @@ self.addEventListener("fetch", (event) => {
             const responseToCache = networkResponse.clone();
             const cache = await caches.open(CACHE_NAME);
             await cache.put(event.request, responseToCache);
+
+            // Si es una ruta con parámetros, también cachear la ruta base
+            if (url.search) {
+              const baseUrl = new URL(path, url.origin);
+              await cache.put(baseUrl, responseToCache.clone());
+            }
           }
           return networkResponse;
         } catch (error) {
@@ -274,7 +312,7 @@ self.addEventListener("fetch", (event) => {
 
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
-  console.log("Service Worker activado v29");
+  console.log("Service Worker activado v30");
 
   event.waitUntil(
     caches.keys().then((cacheNames) => {

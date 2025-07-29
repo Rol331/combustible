@@ -477,7 +477,15 @@ export const useSincronizarKimbo = () => {
       const totalSizeMB = totalFiles * fileSizeMB;
       const timeoutPerMB = 10000; // 10 segundos por MB
       const baseTimeout = 60000; // 60 segundos base
-      const dynamicTimeout = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
+      let dynamicTimeout = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
+
+      // Ajustar timeout para móviles con conexiones lentas
+      const isMobile = isMobileDevice();
+      if (isMobile) {
+        // En móviles, aumentar el timeout un 50% adicional
+        dynamicTimeout = Math.round(dynamicTimeout * 1.5);
+        console.log(`Timeout ajustado para móvil: ${dynamicTimeout}ms`);
+      }
 
       console.log(
         `Timeout configurado: ${dynamicTimeout}ms para ${totalFiles} archivos (${totalSizeMB}MB total)`

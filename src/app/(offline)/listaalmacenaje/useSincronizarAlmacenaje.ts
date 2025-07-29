@@ -559,15 +559,27 @@ export const useSincronizarAlmacenaje = () => {
       console.log("Archivos procesados, enviando petición al servidor...");
 
       // Crear un AbortController para timeout de la petición
-      // Aumentar timeout para manejar múltiples imágenes
+      // Aumentar timeout para manejar múltiples imágenes grandes (3MB cada una)
       const totalFiles =
         imagenesSustentoUpload.length + imagenesIncidenteUpload.length;
-      const timeoutPerFile = 5000; // 5 segundos por archivo
-      const baseTimeout = 30000; // 30 segundos base
-      const dynamicTimeout = Math.max(baseTimeout, totalFiles * timeoutPerFile);
+
+      // Para archivos de 3MB, necesitamos más tiempo
+      const fileSizeMB = 3; // Tamaño estimado por archivo
+      const totalSizeMB = totalFiles * fileSizeMB;
+      const timeoutPerMB = 10000; // 10 segundos por MB
+      const baseTimeout = 60000; // 60 segundos base
+      let dynamicTimeout = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
+
+      // Ajustar timeout para móviles con conexiones lentas
+      const isMobile = isMobileDevice();
+      if (isMobile) {
+        // En móviles, aumentar el timeout un 50% adicional
+        dynamicTimeout = Math.round(dynamicTimeout * 1.5);
+        console.log(`Timeout ajustado para móvil: ${dynamicTimeout}ms`);
+      }
 
       console.log(
-        `Timeout configurado: ${dynamicTimeout}ms para ${totalFiles} archivos`
+        `Timeout configurado: ${dynamicTimeout}ms para ${totalFiles} archivos (${totalSizeMB}MB total)`
       );
 
       const controller = new AbortController();

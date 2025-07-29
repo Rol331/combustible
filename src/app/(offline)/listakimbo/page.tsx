@@ -24,6 +24,7 @@ import {
 import { KimboData, KimboImagen } from "../kimbo/kimbo.type";
 import { useSincronizarKimbo } from "./useSincronizarKimbo";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
+import SyncDebugger from "@/components/debug/SyncDebugger";
 
 export default function ListaSalidaPage() {
   const router = useRouter();
@@ -222,25 +223,34 @@ export default function ListaSalidaPage() {
   };
 
   const sincronizarInforme = async (reporteKimbo: KimboData) => {
+    console.log("=== INICIO SINCRONIZACIÓN KIMBO ===");
+    console.log(`ID del informe: ${reporteKimbo.id}`);
+    console.log(`Estado actual: ${reporteKimbo.estado}`);
+    console.log(`Usuario: ${user?.id || "No autenticado"}`);
+
     if (!user) {
+      console.log("ERROR: Usuario no autenticado");
       toast.error("Debe iniciar sesión para sincronizar informes");
       router.push("/login");
       return;
     }
 
     if (reporteKimbo.estado === "sincronizado") {
+      console.log("ERROR: Informe ya sincronizado");
       toast.error("Este informe ya está sincronizado");
       return;
     }
 
     // Verificar conexión a internet antes de iniciar
     if (!navigator.onLine) {
+      console.log("ERROR: Sin conexión a internet");
       toast.error(
         "No hay conexión a internet. Verifique su conexión e intente nuevamente."
       );
       return;
     }
 
+    console.log("Verificando conectividad con el servidor...");
     // Verificación adicional de conectividad
     try {
       const response = await fetch("/api/health", {
@@ -251,13 +261,16 @@ export default function ListaSalidaPage() {
       if (!response.ok) {
         throw new Error("Servidor no disponible");
       }
+      console.log("✓ Conectividad verificada");
     } catch (error) {
+      console.log("ERROR: No se puede conectar al servidor:", error);
       toast.error(
         "No se puede conectar al servidor. Verifique su conexión a internet."
       );
       return;
     }
 
+    console.log("Configurando estado de loading...");
     setLoadingSincronizacion((prev) => {
       const newSet = new Set(prev);
       newSet.add(reporteKimbo.id);
@@ -275,11 +288,13 @@ export default function ListaSalidaPage() {
     // Calcular timeout dinámico basado en el número de archivos
     const totalArchivos = reporteKimbo.data.imagenes?.length || 0;
 
-    // Para archivos de 3MB, necesitamos más tiempo
-    const fileSizeMB = 3; // Tamaño estimado por archivo
+    console.log(`Total de archivos a procesar: ${totalArchivos}`);
+
+    // Timeouts más conservadores para evitar problemas en móviles
+    const fileSizeMB = 2; // Tamaño estimado por archivo (sin compresión adicional)
     const totalSizeMB = totalArchivos * fileSizeMB;
-    const timeoutPerMB = 15000; // 15 segundos por MB (aumentado de 10s)
-    const baseTimeout = 120000; // 120 segundos base (aumentado de 60s)
+    const timeoutPerMB = 5000; // 5 segundos por MB (más conservador)
+    const baseTimeout = 60000; // 60 segundos base (más conservador)
     let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
     // Ajustar timeout para móviles con conexiones lentas
@@ -292,8 +307,8 @@ export default function ListaSalidaPage() {
       (window as any).orientation !== undefined;
 
     if (isMobile) {
-      // En móviles, aumentar el timeout un 100% adicional (aumentado de 50%)
-      operationTimeoutMs = Math.round(operationTimeoutMs * 2);
+      // En móviles, aumentar el timeout un 25% adicional (más conservador)
+      operationTimeoutMs = Math.round(operationTimeoutMs * 1.25);
       console.log(
         `Timeout de operación ajustado para móvil: ${operationTimeoutMs}ms`
       );
@@ -304,6 +319,7 @@ export default function ListaSalidaPage() {
     );
 
     const operationTimeout = setTimeout(() => {
+      console.log("⚠️ TIMEOUT: La operación tardó demasiado tiempo");
       setLoadingSincronizacion((prev) => {
         const newSet = new Set(prev);
         newSet.delete(reporteKimbo.id);
@@ -328,10 +344,11 @@ export default function ListaSalidaPage() {
     try {
       console.log("Iniciando validación del informe de kimbo...");
       validarReporteKimbo(reporteKimbo);
+      console.log("✓ Validación completada");
 
-      console.log("Procesando imágenes...");
-      // Convertir las imágenes de KimboImagen[] a File[]
-      const imagenesFiles = await Promise.all(
+      console.log("Procesando archivos...");
+      // Procesar archivos sin compresión adicional
+      let imagenes = await Promise.all(
         reporteKimbo.data.imagenes.map(async (imagen, index) => {
           console.log(
             `Procesando imagen ${index + 1}/${
@@ -342,22 +359,31 @@ export default function ListaSalidaPage() {
         })
       );
 
-      console.log("Enviando datos al servidor...");
-      const resultado = await createReporteKimbo({
+      console.log(`Imágenes procesadas: ${imagenes.length}`);
+
+      console.log("Preparando datos para envío...");
+      const kimboParams = {
         reportante_id: reporteKimbo.data.reportante_id,
         usuario_id: reporteKimbo.data.usuario_id,
         nivel_kimbo: reporteKimbo.data.nivel_kimbo,
         estado: reporteKimbo.estado,
-        fecha_inicio: reporteKimbo.fecha_inicio,
-        fecha_fin: reporteKimbo.fecha_fin,
-        imagenes: imagenesFiles,
+        fecha_inicio: new Date(
+          reporteKimbo?.fecha_inicio || reporteKimbo.fecha_inicio
+        ).toISOString(),
+        fecha_fin: new Date(
+          reporteKimbo?.fecha_fin || reporteKimbo.fecha_fin
+        ).toISOString(),
+        imagenes: imagenes,
         obra_id: reporteKimbo.data.obra_id,
-      });
+      };
 
-      if (!resultado || !resultado?.status) {
-        throw new Error(
-          resultado?.message || "No se recibió respuesta del servidor"
-        );
+      console.log("Enviando datos al servidor...");
+      const resultado = await createReporteKimbo(kimboParams);
+
+      console.log("Respuesta del servidor recibida:", resultado);
+
+      if (!resultado) {
+        throw new Error("No se recibió respuesta del servidor");
       }
 
       // Limpiar timeout ya que la operación fue exitosa
@@ -369,8 +395,7 @@ export default function ListaSalidaPage() {
         DBStore.REPORTES_KIMBO
       );
 
-      // Actualizar el estado local
-      const nuevosInformes = reportesActuales.map((r) =>
+      const nuevosInformes = reportesActuales.map((r: KimboData) =>
         r.id === reporteKimbo.id ? { ...r, estado: "sincronizado" as const } : r
       );
 
@@ -390,12 +415,26 @@ export default function ListaSalidaPage() {
         return newMap;
       });
 
+      console.log("=== SINCRONIZACIÓN COMPLETADA EXITOSAMENTE ===");
       toast.success("Informe sincronizado correctamente");
     } catch (error) {
       // Limpiar timeout
       clearTimeout(operationTimeout);
 
-      console.error("Error al sincronizar informe:", error);
+      console.error("=== ERROR EN SINCRONIZACIÓN ===");
+      console.error(`ID del informe: ${reporteKimbo.id}`);
+      console.error(
+        `Tipo de error: ${
+          error instanceof Error ? error.constructor.name : typeof error
+        }`
+      );
+      console.error(
+        `Mensaje de error: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      console.error(`Stack trace:`, error);
+
       const errorMessage =
         error instanceof Error
           ? error.message
@@ -413,11 +452,14 @@ export default function ListaSalidaPage() {
 
       toast.error(errorMessage);
     } finally {
+      console.log("=== LIMPIANDO ESTADO DE SINCRONIZACIÓN ===");
+      console.log(`ID del informe: ${reporteKimbo.id}`);
       setLoadingSincronizacion((prev) => {
         const newSet = new Set(prev);
         newSet.delete(reporteKimbo.id);
         return newSet;
       });
+      console.log("Estado de sincronización limpiado");
     }
   };
 
@@ -717,6 +759,7 @@ export default function ListaSalidaPage() {
           )}
         </div>
       </div>
+      <SyncDebugger />
     </ErrorBoundary>
   );
 }

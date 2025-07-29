@@ -433,11 +433,11 @@ export default function ListaAlmacenajePage() {
 
     console.log(`Total de archivos a procesar: ${totalArchivos}`);
 
-    // Para archivos comprimidos de ~1MB, necesitamos menos tiempo
-    const fileSizeMB = 1; // Tamaño estimado por archivo (comprimido)
+    // Timeouts más conservadores para evitar problemas en móviles
+    const fileSizeMB = 2; // Tamaño estimado por archivo (sin compresión adicional)
     const totalSizeMB = totalArchivos * fileSizeMB;
-    const timeoutPerMB = 8000; // 8 segundos por MB (optimizado para archivos comprimidos)
-    const baseTimeout = 90000; // 90 segundos base (reducido por compresión)
+    const timeoutPerMB = 5000; // 5 segundos por MB (más conservador)
+    const baseTimeout = 60000; // 60 segundos base (más conservador)
     let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
     // Ajustar timeout para móviles con conexiones lentas
@@ -450,8 +450,8 @@ export default function ListaAlmacenajePage() {
       (window as any).orientation !== undefined;
 
     if (isMobile) {
-      // En móviles, aumentar el timeout un 50% adicional (reducido por compresión)
-      operationTimeoutMs = Math.round(operationTimeoutMs * 1.5);
+      // En móviles, aumentar el timeout un 25% adicional (más conservador)
+      operationTimeoutMs = Math.round(operationTimeoutMs * 1.25);
       console.log(
         `Timeout de operación ajustado para móvil: ${operationTimeoutMs}ms`
       );
@@ -490,24 +490,19 @@ export default function ListaAlmacenajePage() {
       console.log("✓ Validación completada");
 
       console.log("Procesando archivos...");
-      // Convertir foto_almacenaje a File
-      const fotoAlmacenajeFileOriginal = reporteAlmacenaje.data.foto_almacenaje
+      // Convertir foto_almacenaje a File (sin compresión adicional)
+      const fotoAlmacenajeFile = reporteAlmacenaje.data.foto_almacenaje
         ? base64ToFile(
             reporteAlmacenaje.data.foto_almacenaje.data,
             reporteAlmacenaje.data.foto_almacenaje.filename,
             "image/jpeg"
           )
         : null;
-
-      // Comprimir foto_almacenaje
-      const fotoAlmacenajeFile = fotoAlmacenajeFileOriginal
-        ? (await compressFiles([fotoAlmacenajeFileOriginal]))[0]
-        : null;
       console.log(
         `Foto almacenaje procesada: ${fotoAlmacenajeFile ? "Sí" : "No"}`
       );
 
-      // Convertir imagenes_sustento a File[]
+      // Convertir imagenes_sustento a File[] (sin compresión adicional)
       console.log(
         `Procesando ${
           reporteAlmacenaje.data.imagenes_sustento?.length || 0
@@ -516,16 +511,11 @@ export default function ListaAlmacenajePage() {
       const imagenesSustentoFiles = archivosFiltrados(
         reporteAlmacenaje.data.imagenes_sustento
       );
-
-      // Comprimir imágenes_sustento
-      const imagenesSustentoFilesComprimidas = await compressFiles(
-        imagenesSustentoFiles
-      );
       console.log(
-        `Imágenes de sustento procesadas: ${imagenesSustentoFilesComprimidas.length}`
+        `Imágenes de sustento procesadas: ${imagenesSustentoFiles.length}`
       );
 
-      // Convertir imagenes_incidente a File[]
+      // Convertir imagenes_incidente a File[] (sin compresión adicional)
       console.log(
         `Procesando ${
           reporteAlmacenaje.data.imagenes_incidentes?.length || 0
@@ -534,13 +524,8 @@ export default function ListaAlmacenajePage() {
       const imagenesIncidenteFiles = archivosFiltrados(
         reporteAlmacenaje.data.imagenes_incidentes || []
       );
-
-      // Comprimir imágenes_incidente
-      const imagenesIncidenteFilesComprimidas = await compressFiles(
-        imagenesIncidenteFiles
-      );
       console.log(
-        `Imágenes de incidente procesadas: ${imagenesIncidenteFilesComprimidas.length}`
+        `Imágenes de incidente procesadas: ${imagenesIncidenteFiles.length}`
       );
 
       console.log("Enviando datos al servidor...");
@@ -555,8 +540,8 @@ export default function ListaAlmacenajePage() {
         almacenajes: reporteAlmacenaje.data.almacenajes,
         cantidad_galones: reporteAlmacenaje.data.cantidad_galones,
         foto_almacenaje: fotoAlmacenajeFile!,
-        imagenes_sustento: imagenesSustentoFilesComprimidas,
-        imagenes_incidente: imagenesIncidenteFilesComprimidas,
+        imagenes_sustento: imagenesSustentoFiles,
+        imagenes_incidente: imagenesIncidenteFiles,
         notas_incidente: reporteAlmacenaje.data.notas_incidentes,
         fecha_inicio: reporteAlmacenaje.fecha_inicio,
         fecha_fin: reporteAlmacenaje.fecha_fin,

@@ -548,10 +548,10 @@ export const useSincronizarSalida = () => {
       // Función auxiliar para procesar un archivo y agregarlo al FormData con timeout
       const processFile = async (upload: any, index: number): Promise<void> => {
         return new Promise((resolve, reject) => {
-          // Aumentar timeout para archivos grandes
+          // Timeout más conservador para archivos
           const fileTimeout = Math.max(
-            15000,
-            upload.filename ? upload.filename.length * 100 : 15000
+            10000, // 10 segundos base (reducido)
+            upload.filename ? upload.filename.length * 50 : 10000 // Reducido de 100 a 50
           );
           const timeout = setTimeout(() => {
             reject(new Error(`Timeout procesando archivo ${upload.filename}`));
@@ -623,24 +623,24 @@ export const useSincronizarSalida = () => {
       console.log("Archivos procesados, enviando petición al servidor...");
 
       // Crear un AbortController para timeout de la petición
-      // Aumentar timeout para manejar múltiples imágenes grandes (3MB cada una)
+      // Timeouts más conservadores para evitar problemas en móviles
       const totalFiles =
         imagenesUpload.length +
         imagenesSustentoUpload.length +
         (fotoEquipoUpload ? 1 : 0);
 
-      // Para archivos de 3MB, necesitamos más tiempo
-      const fileSizeMB = 3; // Tamaño estimado por archivo
+      // Para archivos de 2MB, necesitamos menos tiempo
+      const fileSizeMB = 2; // Tamaño estimado por archivo (reducido)
       const totalSizeMB = totalFiles * fileSizeMB;
-      const timeoutPerMB = 10000; // 10 segundos por MB
-      const baseTimeout = 60000; // 60 segundos base
+      const timeoutPerMB = 5000; // 5 segundos por MB (más conservador)
+      const baseTimeout = 45000; // 45 segundos base (más conservador)
       let dynamicTimeout = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
       // Ajustar timeout para móviles con conexiones lentas
       const isMobile = isMobileDevice();
       if (isMobile) {
-        // En móviles, aumentar el timeout un 50% adicional
-        dynamicTimeout = Math.round(dynamicTimeout * 1.5);
+        // En móviles, aumentar el timeout un 25% adicional (más conservador)
+        dynamicTimeout = Math.round(dynamicTimeout * 1.25);
         console.log(`Timeout ajustado para móvil: ${dynamicTimeout}ms`);
       }
 
@@ -680,6 +680,12 @@ export const useSincronizarSalida = () => {
           router.push("/login");
           throw new Error(
             "Sesión expirada. Por favor, inicie sesión nuevamente."
+          );
+        }
+
+        if (response.status === 503) {
+          throw new Error(
+            "El servidor está temporalmente no disponible. Intente nuevamente en unos minutos."
           );
         }
 

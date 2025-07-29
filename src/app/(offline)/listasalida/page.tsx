@@ -450,18 +450,21 @@ export default function ListaSalidaPage() {
     }
 
     if (reporteSalida.estado === "sincronizado") {
+      console.log("ERROR: Informe ya sincronizado");
       toast.error("Este informe ya está sincronizado");
       return;
     }
 
     // Verificar conexión a internet antes de iniciar
     if (!navigator.onLine) {
+      console.log("ERROR: Sin conexión a internet");
       toast.error(
         "No hay conexión a internet. Verifique su conexión e intente nuevamente."
       );
       return;
     }
 
+    console.log("Verificando conectividad con el servidor...");
     // Verificación adicional de conectividad
     try {
       const response = await fetch("/api/health", {
@@ -472,13 +475,16 @@ export default function ListaSalidaPage() {
       if (!response.ok) {
         throw new Error("Servidor no disponible");
       }
+      console.log("✓ Conectividad verificada");
     } catch (error) {
+      console.log("ERROR: No se puede conectar al servidor:", error);
       toast.error(
         "No se puede conectar al servidor. Verifique su conexión a internet."
       );
       return;
     }
 
+    console.log("Configurando estado de loading...");
     setLoadingSincronizacion((prev) => {
       const newSet = new Set(prev);
       newSet.add(reporteSalida.id);
@@ -499,11 +505,13 @@ export default function ListaSalidaPage() {
       (reporteSalida.data.imagenes_sustento?.length || 0) +
       (reporteSalida.data.foto_equipo ? 1 : 0);
 
-    // Para archivos de 3MB, necesitamos más tiempo
-    const fileSizeMB = 3; // Tamaño estimado por archivo
+    console.log(`Total de archivos a procesar: ${totalArchivos}`);
+
+    // Timeouts más conservadores para evitar problemas en móviles
+    const fileSizeMB = 2; // Tamaño estimado por archivo (sin compresión adicional)
     const totalSizeMB = totalArchivos * fileSizeMB;
-    const timeoutPerMB = 15000; // 15 segundos por MB (aumentado de 10s)
-    const baseTimeout = 120000; // 120 segundos base (aumentado de 60s)
+    const timeoutPerMB = 5000; // 5 segundos por MB (más conservador)
+    const baseTimeout = 60000; // 60 segundos base (más conservador)
     let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
     // Ajustar timeout para móviles con conexiones lentas
@@ -516,8 +524,8 @@ export default function ListaSalidaPage() {
       (window as any).orientation !== undefined;
 
     if (isMobile) {
-      // En móviles, aumentar el timeout un 100% adicional (aumentado de 50%)
-      operationTimeoutMs = Math.round(operationTimeoutMs * 2);
+      // En móviles, aumentar el timeout un 25% adicional (más conservador)
+      operationTimeoutMs = Math.round(operationTimeoutMs * 1.25);
       console.log(
         `Timeout de operación ajustado para móvil: ${operationTimeoutMs}ms`
       );
@@ -528,6 +536,7 @@ export default function ListaSalidaPage() {
     );
 
     const operationTimeout = setTimeout(() => {
+      console.log("⚠️ TIMEOUT: La operación tardó demasiado tiempo");
       setLoadingSincronizacion((prev) => {
         const newSet = new Set(prev);
         newSet.delete(reporteSalida.id);
@@ -550,13 +559,20 @@ export default function ListaSalidaPage() {
     }, operationTimeoutMs);
 
     try {
-      console.log("Iniciando validación del informe...");
+      console.log("Iniciando validación del informe de salida...");
       validarInformeSalida(reporteSalida.data);
+      console.log("✓ Validación completada");
 
       console.log("Procesando archivos...");
+      // Procesar archivos sin compresión adicional
       let imagenes = await archivosFiltrados(reporteSalida.data.imagenes);
       let imagenesSustento = await archivosFiltrados(
         reporteSalida.data.imagenes_sustento
+      );
+
+      console.log(`Imágenes procesadas: ${imagenes.length}`);
+      console.log(
+        `Imágenes de sustento procesadas: ${imagenesSustento.length}`
       );
 
       console.log("Preparando datos para envío...");
@@ -599,6 +615,8 @@ export default function ListaSalidaPage() {
         salidaCombustibleParams as SalidaCombustibleInput
       );
 
+      console.log("Respuesta del servidor recibida:", resultado);
+
       if (!resultado) {
         throw new Error("No se recibió respuesta del servidor");
       }
@@ -612,7 +630,7 @@ export default function ListaSalidaPage() {
         DBStore.REPORTES_SALIDA
       );
 
-      const nuevosInformes = reportesActuales.map((r) =>
+      const nuevosInformes = reportesActuales.map((r: ReporteSalidaLocal) =>
         r.id === reporteSalida.id
           ? { ...r, estado: "sincronizado" as const }
           : r
@@ -634,12 +652,26 @@ export default function ListaSalidaPage() {
         return newMap;
       });
 
+      console.log("=== SINCRONIZACIÓN COMPLETADA EXITOSAMENTE ===");
       toast.success("Informe sincronizado correctamente");
     } catch (error) {
       // Limpiar timeout
       clearTimeout(operationTimeout);
 
-      console.error("Error al sincronizar informe:", error);
+      console.error("=== ERROR EN SINCRONIZACIÓN ===");
+      console.error(`ID del informe: ${reporteSalida.id}`);
+      console.error(
+        `Tipo de error: ${
+          error instanceof Error ? error.constructor.name : typeof error
+        }`
+      );
+      console.error(
+        `Mensaje de error: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      console.error(`Stack trace:`, error);
+
       const errorMessage =
         error instanceof Error
           ? error.message
@@ -657,11 +689,14 @@ export default function ListaSalidaPage() {
 
       toast.error(errorMessage);
     } finally {
+      console.log("=== LIMPIANDO ESTADO DE SINCRONIZACIÓN ===");
+      console.log(`ID del informe: ${reporteSalida.id}`);
       setLoadingSincronizacion((prev) => {
         const newSet = new Set(prev);
         newSet.delete(reporteSalida.id);
         return newSet;
       });
+      console.log("Estado de sincronización limpiado");
     }
   };
 

@@ -20,6 +20,7 @@ import { Combustible } from "@/types/combustible.types";
 import { IngresoCombustibleInput } from "../ingreso/ingreso.type";
 import { useSincronizarIngreso } from "./useSincronizarIngreso";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
+import SyncDebugger from "@/components/debug/SyncDebugger";
 
 interface ReporteIngresoLocal {
   id: string;
@@ -305,25 +306,34 @@ export default function ListaIngresoPage() {
   };
 
   const sincronizarInforme = async (reporteIngreso: ReporteIngresoLocal) => {
+    console.log("=== INICIO SINCRONIZACIÓN INGRESO ===");
+    console.log(`ID del informe: ${reporteIngreso.id}`);
+    console.log(`Estado actual: ${reporteIngreso.estado}`);
+    console.log(`Usuario: ${user?.id || "No autenticado"}`);
+
     if (!user) {
+      console.log("ERROR: Usuario no autenticado");
       toast.error("Debe iniciar sesión para sincronizar informes");
       router.push("/login");
       return;
     }
 
     if (reporteIngreso.estado === "sincronizado") {
+      console.log("ERROR: Informe ya sincronizado");
       toast.error("Este informe ya está sincronizado");
       return;
     }
 
     // Verificar conexión a internet antes de iniciar
     if (!navigator.onLine) {
+      console.log("ERROR: Sin conexión a internet");
       toast.error(
         "No hay conexión a internet. Verifique su conexión e intente nuevamente."
       );
       return;
     }
 
+    console.log("Verificando conectividad con el servidor...");
     // Verificación adicional de conectividad
     try {
       const response = await fetch("/api/health", {
@@ -334,13 +344,16 @@ export default function ListaIngresoPage() {
       if (!response.ok) {
         throw new Error("Servidor no disponible");
       }
+      console.log("✓ Conectividad verificada");
     } catch (error) {
+      console.log("ERROR: No se puede conectar al servidor:", error);
       toast.error(
         "No se puede conectar al servidor. Verifique su conexión a internet."
       );
       return;
     }
 
+    console.log("Configurando estado de loading...");
     setLoadingSincronizacion((prev) => {
       const newSet = new Set(prev);
       newSet.add(reporteIngreso.id);
@@ -360,11 +373,13 @@ export default function ListaIngresoPage() {
       (reporteIngreso.data.documentos?.length || 0) +
       (reporteIngreso.data.imagenes?.length || 0);
 
-    // Para archivos de 3MB, necesitamos más tiempo
-    const fileSizeMB = 3; // Tamaño estimado por archivo
+    console.log(`Total de archivos a procesar: ${totalArchivos}`);
+
+    // Timeouts más conservadores para evitar problemas en móviles
+    const fileSizeMB = 2; // Tamaño estimado por archivo (sin compresión adicional)
     const totalSizeMB = totalArchivos * fileSizeMB;
-    const timeoutPerMB = 15000; // 15 segundos por MB (aumentado de 10s)
-    const baseTimeout = 120000; // 120 segundos base (aumentado de 60s)
+    const timeoutPerMB = 5000; // 5 segundos por MB (más conservador)
+    const baseTimeout = 60000; // 60 segundos base (más conservador)
     let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
     // Ajustar timeout para móviles con conexiones lentas
@@ -377,8 +392,8 @@ export default function ListaIngresoPage() {
       (window as any).orientation !== undefined;
 
     if (isMobile) {
-      // En móviles, aumentar el timeout un 100% adicional (aumentado de 50%)
-      operationTimeoutMs = Math.round(operationTimeoutMs * 2);
+      // En móviles, aumentar el timeout un 25% adicional (más conservador)
+      operationTimeoutMs = Math.round(operationTimeoutMs * 1.25);
       console.log(
         `Timeout de operación ajustado para móvil: ${operationTimeoutMs}ms`
       );
@@ -389,6 +404,7 @@ export default function ListaIngresoPage() {
     );
 
     const operationTimeout = setTimeout(() => {
+      console.log("⚠️ TIMEOUT: La operación tardó demasiado tiempo");
       setLoadingSincronizacion((prev) => {
         const newSet = new Set(prev);
         newSet.delete(reporteIngreso.id);
@@ -413,39 +429,44 @@ export default function ListaIngresoPage() {
     try {
       console.log("Iniciando validación del informe de ingreso...");
       validarInformeIngreso(reporteIngreso);
+      console.log("✓ Validación completada");
 
       console.log("Procesando archivos...");
+      // Procesar archivos sin compresión adicional
       let documentos = await archivosFiltrados(reporteIngreso.data.documentos);
       let imagenes = await archivosFiltrados(reporteIngreso.data.imagenes);
+
+      console.log(`Documentos procesados: ${documentos.length}`);
+      console.log(`Imágenes procesadas: ${imagenes.length}`);
 
       console.log("Preparando datos para envío...");
       const ingresoCombustibleParams = {
         user_id: reporteIngreso.data.user_id,
         reportante_id: reporteIngreso.data.reportante_id,
-        ids_OC: reporteIngreso.data.ordenes_compra?.filter(
-          (oc) => oc !== ""
-        ) as string[],
+        ids_OC: reporteIngreso.data.ids_OC,
         combustible_id: reporteIngreso.data.combustible_id,
-        tanqueo_id: reporteIngreso.data.tanqueo_id,
-        cantidad_galones: reporteIngreso.cantidad_galones,
-        documentos: documentos as any,
-        imagenes: imagenes as any,
+        cantidad_galones: reporteIngreso.data.cantidad_galones,
+        documentos: documentos,
+        imagenes: imagenes,
         fecha_inicio: new Date(
           reporteIngreso?.fecha_inicio || reporteIngreso.fecha
         ).toISOString(),
         fecha_fin: new Date(
           reporteIngreso?.fecha_fin || reporteIngreso.fecha
         ).toISOString(),
-        notas: reporteIngreso.data?.notas || null,
-        tipo_guia_remision: reporteIngreso.data?.tipo_guia_remision || null,
-        guia_remision: reporteIngreso.data?.guia_remision || null,
-        obra_id: reporteIngreso.data?.obra_id || null,
+        notas: reporteIngreso.data.notas,
+        tipo_guia_remision: reporteIngreso.data.tipo_guia_remision,
+        guia_remision: reporteIngreso.data.guia_remision || null,
+        tanqueo_id: reporteIngreso.data.tanqueo_id,
+        obra_id: reporteIngreso.data.obra_id,
       };
 
       console.log("Enviando datos al servidor...");
       const resultado = await createReporteIngresoCombustible(
         ingresoCombustibleParams as IngresoCombustibleInput
       );
+
+      console.log("Respuesta del servidor recibida:", resultado);
 
       if (!resultado) {
         throw new Error("No se recibió respuesta del servidor");
@@ -460,15 +481,13 @@ export default function ListaIngresoPage() {
         DBStore.REPORTES_INGRESO
       );
 
-      const nuevosInformes = reportesActuales.map((r) =>
+      const nuevosInformes = reportesActuales.map((r: ReporteIngresoLocal) =>
         r.id === reporteIngreso.id
           ? { ...r, estado: "sincronizado" as const }
           : r
       );
 
-      // Guardar el informe sincronizado en el indexedDB
       await saveItems(DBStore.REPORTES_INGRESO, nuevosInformes);
-      //Ordenar los informes por codigo
       setReportesIngreso(
         nuevosInformes.sort((a, b) => (b.codigo || 0) - (a.codigo || 0))
       );
@@ -484,12 +503,26 @@ export default function ListaIngresoPage() {
         return newMap;
       });
 
+      console.log("=== SINCRONIZACIÓN COMPLETADA EXITOSAMENTE ===");
       toast.success("Informe sincronizado correctamente");
     } catch (error) {
       // Limpiar timeout
       clearTimeout(operationTimeout);
 
-      console.error("Error al sincronizar informe:", error);
+      console.error("=== ERROR EN SINCRONIZACIÓN ===");
+      console.error(`ID del informe: ${reporteIngreso.id}`);
+      console.error(
+        `Tipo de error: ${
+          error instanceof Error ? error.constructor.name : typeof error
+        }`
+      );
+      console.error(
+        `Mensaje de error: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      console.error(`Stack trace:`, error);
+
       const errorMessage =
         error instanceof Error
           ? error.message
@@ -507,11 +540,14 @@ export default function ListaIngresoPage() {
 
       toast.error(errorMessage);
     } finally {
+      console.log("=== LIMPIANDO ESTADO DE SINCRONIZACIÓN ===");
+      console.log(`ID del informe: ${reporteIngreso.id}`);
       setLoadingSincronizacion((prev) => {
         const newSet = new Set(prev);
         newSet.delete(reporteIngreso.id);
         return newSet;
       });
+      console.log("Estado de sincronización limpiado");
     }
   };
 
@@ -711,6 +747,7 @@ export default function ListaIngresoPage() {
           )}
         </div>
       </div>
+      <SyncDebugger />
     </ErrorBoundary>
   );
 }

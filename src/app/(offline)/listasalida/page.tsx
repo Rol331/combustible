@@ -384,8 +384,8 @@ export default function ListaSalidaPage() {
     // Para archivos de 3MB, necesitamos más tiempo
     const fileSizeMB = 3; // Tamaño estimado por archivo
     const totalSizeMB = totalArchivos * fileSizeMB;
-    const timeoutPerMB = 10000; // 10 segundos por MB
-    const baseTimeout = 60000; // 60 segundos base
+    const timeoutPerMB = 15000; // 15 segundos por MB (aumentado de 10s)
+    const baseTimeout = 120000; // 120 segundos base (aumentado de 60s)
     let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
     // Ajustar timeout para móviles con conexiones lentas
@@ -398,8 +398,8 @@ export default function ListaSalidaPage() {
       (window as any).orientation !== undefined;
 
     if (isMobile) {
-      // En móviles, aumentar el timeout un 50% adicional
-      operationTimeoutMs = Math.round(operationTimeoutMs * 1.5);
+      // En móviles, aumentar el timeout un 100% adicional (aumentado de 50%)
+      operationTimeoutMs = Math.round(operationTimeoutMs * 2);
       console.log(
         `Timeout de operación ajustado para móvil: ${operationTimeoutMs}ms`
       );

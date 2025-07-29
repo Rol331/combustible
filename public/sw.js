@@ -1,6 +1,39 @@
-const CACHE_NAME = "inacombustible-cache-v28";
-const API_CACHE_NAME = "inacombustible-api-cache-v29";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v28";
+const CACHE_NAME = "inacombustible-cache-v29";
+const API_CACHE_NAME = "inacombustible-api-cache-v30";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v29";
+
+// Función helper para manejar rutas con parámetros
+const handleRouteWithParams = async (request, url, path) => {
+  // Primero intentar fetch directo
+  try {
+    const response = await fetch(request);
+    if (response && response.status === 200) {
+      const responseToCache = response.clone();
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(request, responseToCache);
+      return response;
+    }
+  } catch (error) {
+    console.log("Fetch falló para:", url.href);
+  }
+
+  // Si falla, buscar en cache
+  const cachedResponse = await caches.match(request);
+  if (cachedResponse) {
+    return cachedResponse;
+  }
+
+  // Si no hay en cache, buscar ruta base
+  if (url.search) {
+    const baseUrl = new URL(path, url.origin);
+    const baseResponse = await caches.match(baseUrl);
+    if (baseResponse) {
+      return baseResponse;
+    }
+  }
+
+  return null;
+};
 
 // URLs a cachear - incluyendo explícitamente archivos CSS
 const urlsToCache = [
@@ -23,6 +56,11 @@ const urlsToCache = [
   "/listakimbo",
   "/almacenaje",
   "/listaalmacenaje",
+  // Rutas con parámetros comunes para edición
+  "/ingreso?edit=",
+  "/salida?edit=",
+  "/kimbo?edit=",
+  "/almacenaje?edit=",
 ];
 
 // Lista de rutas que sabemos que son offline
@@ -44,7 +82,7 @@ const offlineRoutes = [
 
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
-  console.log("Iniciando instalación del Service Worker v28");
+  console.log("Iniciando instalación del Service Worker v29");
 
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -102,72 +140,45 @@ self.addEventListener("fetch", (event) => {
   // Estrategia: Cache First para rutas offline
   if (offlineRoutes.includes(path)) {
     event.respondWith(
-      caches.match(event.request).then((response) => {
-        if (response) {
-          return response;
-        }
-
-        // Si no encuentra la URL exacta, intentar buscar la ruta base sin parámetros
+      (async () => {
+        // Para rutas con parámetros, usar la función helper
         if (url.search) {
-          const baseUrl = new URL(path, url.origin);
-          return caches.match(baseUrl).then((baseResponse) => {
-            if (baseResponse) {
-              return baseResponse;
-            }
-            return fetch(event.request)
-              .then((networkResponse) => {
-                if (
-                  networkResponse &&
-                  networkResponse.status === 200 &&
-                  networkResponse.type === "basic"
-                ) {
-                  const responseToCache = networkResponse.clone();
-                  caches.open(CACHE_NAME).then((cache) => {
-                    cache.put(event.request, responseToCache);
-                  });
-                }
-                return networkResponse;
-              })
-              .catch(() => {
-                // Solo devolver '/' como fallback si es navegación
-                if (event.request.mode === "navigate") {
-                  return caches.match("/");
-                }
-                // Para archivos estáticos, devolver error vacío
-                return new Response("", {
-                  status: 503,
-                  statusText: "Service Unavailable",
-                });
-              });
-          });
+          const response = await handleRouteWithParams(
+            event.request,
+            url,
+            path
+          );
+          if (response) {
+            return response;
+          }
         }
 
-        return fetch(event.request)
-          .then((networkResponse) => {
-            if (
-              networkResponse &&
-              networkResponse.status === 200 &&
-              networkResponse.type === "basic"
-            ) {
-              const responseToCache = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(event.request, responseToCache);
-              });
-            }
-            return networkResponse;
-          })
-          .catch(() => {
-            // Solo devolver '/' como fallback si es navegación
-            if (event.request.mode === "navigate") {
-              return caches.match("/");
-            }
-            // Para archivos estáticos, devolver error vacío
-            return new Response("", {
-              status: 503,
-              statusText: "Service Unavailable",
-            });
+        // Para rutas sin parámetros, usar estrategia normal
+        const cachedResponse = await caches.match(event.request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+
+        try {
+          const networkResponse = await fetch(event.request);
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(event.request, responseToCache);
+          }
+          return networkResponse;
+        } catch (error) {
+          // Solo devolver '/' como fallback si es navegación
+          if (event.request.mode === "navigate") {
+            return caches.match("/");
+          }
+          // Para archivos estáticos, devolver error vacío
+          return new Response("", {
+            status: 503,
+            statusText: "Service Unavailable",
           });
-      })
+        }
+      })()
     );
     return;
   }
@@ -263,7 +274,7 @@ self.addEventListener("fetch", (event) => {
 
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
-  console.log("Service Worker activado v28");
+  console.log("Service Worker activado v29");
 
   event.waitUntil(
     caches.keys().then((cacheNames) => {

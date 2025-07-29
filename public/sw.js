@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v26";
-const API_CACHE_NAME = "inacombustible-api-cache-v27";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v26";
+const CACHE_NAME = "inacombustible-cache-v27";
+const API_CACHE_NAME = "inacombustible-api-cache-v28";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v27";
 
 // URLs a cachear - incluyendo explícitamente archivos CSS
 const urlsToCache = [
@@ -44,7 +44,7 @@ const offlineRoutes = [
 
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
-  console.log("Iniciando instalación del Service Worker v26");
+  console.log("Iniciando instalación del Service Worker v27");
 
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -106,6 +106,42 @@ self.addEventListener("fetch", (event) => {
         if (response) {
           return response;
         }
+
+        // Si no encuentra la URL exacta, intentar buscar la ruta base sin parámetros
+        if (url.search) {
+          const baseUrl = new URL(path, url.origin);
+          return caches.match(baseUrl).then((baseResponse) => {
+            if (baseResponse) {
+              return baseResponse;
+            }
+            return fetch(event.request)
+              .then((networkResponse) => {
+                if (
+                  networkResponse &&
+                  networkResponse.status === 200 &&
+                  networkResponse.type === "basic"
+                ) {
+                  const responseToCache = networkResponse.clone();
+                  caches.open(CACHE_NAME).then((cache) => {
+                    cache.put(event.request, responseToCache);
+                  });
+                }
+                return networkResponse;
+              })
+              .catch(() => {
+                // Solo devolver '/' como fallback si es navegación
+                if (event.request.mode === "navigate") {
+                  return caches.match("/");
+                }
+                // Para archivos estáticos, devolver error vacío
+                return new Response("", {
+                  status: 503,
+                  statusText: "Service Unavailable",
+                });
+              });
+          });
+        }
+
         return fetch(event.request)
           .then((networkResponse) => {
             if (
@@ -186,6 +222,26 @@ self.addEventListener("fetch", (event) => {
             if (response) {
               return response;
             }
+
+            // Si no encuentra la URL exacta, intentar buscar la ruta base sin parámetros
+            if (url.search) {
+              const baseUrl = new URL(path, url.origin);
+              return caches.match(baseUrl).then((baseResponse) => {
+                if (baseResponse) {
+                  return baseResponse;
+                }
+                // Solo devolver '/' como fallback si es navegación
+                if (event.request.mode === "navigate") {
+                  return caches.match("/");
+                }
+                // Para archivos estáticos, devolver error vacío
+                return new Response("", {
+                  status: 503,
+                  statusText: "Service Unavailable",
+                });
+              });
+            }
+
             // Solo devolver '/' como fallback si es navegación
             if (event.request.mode === "navigate") {
               return caches.match("/");
@@ -207,7 +263,7 @@ self.addEventListener("fetch", (event) => {
 
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
-  console.log("Service Worker activado v26");
+  console.log("Service Worker activado v27");
 
   event.waitUntil(
     caches.keys().then((cacheNames) => {

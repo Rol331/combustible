@@ -68,18 +68,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (refreshTokenData) {
         const { token, expiresAt } = JSON.parse(refreshTokenData);
 
-        // Si el token ha expirado, intentar refrescarlo
+        // Si el token ha expirado, intentar refrescarlo solo si estamos online
         if (new Date(expiresAt) < new Date()) {
-          const newToken = await authService.refreshToken();
-          if (newToken) {
-            // Guardar en ambos lugares para PWA
-            document.cookie = `auth_token=${newToken}; path=/; max-age=${
+          if (navigator.onLine) {
+            try {
+              const newToken = await authService.refreshToken();
+              if (newToken) {
+                // Guardar en ambos lugares para PWA
+                document.cookie = `auth_token=${newToken}; path=/; max-age=${
+                  30 * 24 * 60 * 60
+                }; SameSite=Lax`;
+                localStorage.setItem("auth_token", newToken);
+              } else {
+                logout();
+                return;
+              }
+            } catch (error) {
+              console.warn(
+                "No se pudo refrescar el token, pero continuando con sesión offline:",
+                error
+              );
+              // No hacer logout si estamos offline, permitir continuar con la sesión existente
+            }
+          } else {
+            console.log(
+              "Estamos offline, manteniendo sesión existente sin refrescar token"
+            );
+            // Si estamos offline, mantener la sesión existente
+            document.cookie = `auth_token=${token}; path=/; max-age=${
               30 * 24 * 60 * 60
             }; SameSite=Lax`;
-            localStorage.setItem("auth_token", newToken);
-          } else {
-            logout();
-            return;
+            localStorage.setItem("auth_token", token);
           }
         } else {
           // Si el token no ha expirado, asegurarse de que esté en ambos lugares
@@ -107,7 +126,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (error) {
       console.error("Error al restaurar la sesión:", error);
-      logout();
+      // Solo hacer logout si no estamos offline
+      if (navigator.onLine) {
+        logout();
+      } else {
+        console.log("Error en sesión offline, manteniendo estado actual");
+      }
     }
   }, [logout]);
 
@@ -120,11 +144,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Manejar cambios en el estado de la conexión
     const handleOnline = () => {
+      console.log("🟢 Conexión online detectada");
       setIsOffline(false);
       syncAuth();
     };
 
     const handleOffline = () => {
+      console.log("🔴 Conexión offline detectada");
       setIsOffline(true);
     };
 
@@ -132,7 +158,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("offline", handleOffline);
 
     // Verificar estado inicial
-    setIsOffline(!navigator.onLine);
+    const initialOfflineState = !navigator.onLine;
+    console.log(
+      "Estado inicial de conexión:",
+      initialOfflineState ? "🔴 Offline" : "🟢 Online"
+    );
+    setIsOffline(initialOfflineState);
 
     return () => {
       window.removeEventListener("online", handleOnline);
@@ -240,7 +271,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         logout,
         setSelectedRole: handleSetSelectedRole,
-        isAuthenticated: !!user,
+        isAuthenticated:
+          !!user ||
+          (typeof window !== "undefined" &&
+            localStorage.getItem("user") !== null),
         isOffline,
         syncAuth,
       }}

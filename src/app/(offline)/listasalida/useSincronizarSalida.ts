@@ -552,20 +552,83 @@ const createUploadFromBase64 = async (
 
 // Función para transformar archivos a formato Upload
 const transformToUpload = async (fileData: any): Promise<any> => {
-  if (typeof fileData === "string") {
-    // Si es un string base64, crear Upload con nombre por defecto
-    return createUploadFromBase64(fileData, "archivo.pdf", "application/pdf");
-  } else if (fileData && typeof fileData === "object") {
-    if ("data" in fileData && "filename" in fileData) {
-      // Si es un objeto con data y filename, usar el mimetype original si está disponible
-      const mimetype = fileData.mimetype;
-      return createUploadFromBase64(fileData.data, fileData.filename, mimetype);
-    } else if ("file" in fileData && fileData.file) {
-      // Si ya es un objeto Upload, devolverlo tal como está
-      return fileData.file;
+  try {
+    // Si es un File directamente (como en móviles)
+    if (fileData instanceof File) {
+      console.log(
+        `Transformando archivo File: ${fileData.name} (${fileData.size} bytes)`
+      );
+
+      // Optimizar el archivo antes de procesarlo
+      const optimizedFile = await optimizeFile(fileData);
+
+      // Determinar el MIME type apropiado
+      let finalMimetype = optimizedFile.type;
+      if (!finalMimetype || finalMimetype.trim() === "") {
+        // Intentar inferir el MIME type desde la extensión del archivo
+        const extension = optimizedFile.name.split(".").pop()?.toLowerCase();
+        const inferredMimetype = getMimeTypeFromExtension(extension);
+
+        if (!inferredMimetype) {
+          throw new Error(
+            `No se pudo determinar el MIME type para el archivo: ${optimizedFile.name}. Asegúrate de que el archivo tenga una extensión válida.`
+          );
+        }
+
+        finalMimetype = inferredMimetype;
+        console.log(`MIME type vacío detectado, asignando: ${finalMimetype}`);
+      }
+
+      return {
+        filename: optimizedFile.name,
+        mimetype: finalMimetype,
+        encoding: "7bit",
+        createReadStream: () => {
+          const stream = new ReadableStream({
+            start(controller) {
+              optimizedFile
+                .arrayBuffer()
+                .then((buffer) => {
+                  controller.enqueue(new Uint8Array(buffer));
+                  controller.close();
+                })
+                .catch((error) => {
+                  controller.error(error);
+                });
+            },
+          });
+          return stream;
+        },
+      };
     }
+
+    // Si es un string base64
+    if (typeof fileData === "string") {
+      // Si es un string base64, crear Upload con nombre por defecto
+      return createUploadFromBase64(fileData, "archivo.pdf", "application/pdf");
+    } else if (fileData && typeof fileData === "object") {
+      if ("data" in fileData && "filename" in fileData) {
+        // Si es un objeto con data y filename, usar el mimetype original si está disponible
+        const mimetype = fileData.mimetype;
+        return createUploadFromBase64(
+          fileData.data,
+          fileData.filename,
+          mimetype
+        );
+      } else if ("file" in fileData && fileData.file) {
+        // Si ya es un objeto Upload, devolverlo tal como está
+        return fileData.file;
+      }
+    }
+    throw new Error("Formato de archivo no válido");
+  } catch (error) {
+    console.error("Error transformando archivo:", error);
+    throw new Error(
+      `Error transformando archivo: ${
+        error instanceof Error ? error.message : "Error desconocido"
+      }`
+    );
   }
-  throw new Error("Formato de archivo no válido");
 };
 
 export const useSincronizarSalida = () => {

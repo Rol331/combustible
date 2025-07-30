@@ -741,13 +741,13 @@ export const useSincronizarIngreso = () => {
       const fileSizeMB = 2; // Tamaño estimado por archivo (reducido)
       const totalSizeMB = totalFiles * fileSizeMB;
       const timeoutPerMB = 5000; // 5 segundos por MB (más conservador)
-      const baseTimeout = 45000; // 45 segundos base (más conservador)
+      const baseTimeout = 60000; // 60 segundos base (igual que almacenaje)
       let dynamicTimeout = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
       // Ajustar timeout para móviles con conexiones lentas
       const isMobile = isMobileDevice();
       if (isMobile) {
-        // En móviles, aumentar el timeout un 25% adicional (más conservador)
+        // En móviles, aumentar el timeout un 25% adicional (igual que almacenaje)
         dynamicTimeout = Math.round(dynamicTimeout * 1.25);
         console.log(`Timeout ajustado para móvil: ${dynamicTimeout}ms`);
       }
@@ -817,9 +817,12 @@ export const useSincronizarIngreso = () => {
       } catch (error: unknown) {
         clearTimeout(timeoutId);
         if (error instanceof Error && error.name === "AbortError") {
-          throw new Error(
-            "La petición tardó demasiado tiempo. Verifique su conexión a internet."
-          );
+          // Detectar si es móvil para mostrar mensaje apropiado
+          const isMobileInError = isMobileDevice();
+          const timeoutMessage = isMobileInError
+            ? "La sincronización tardó demasiado tiempo en móvil. Intente con menos archivos o mejor conexión."
+            : "La operación tardó demasiado tiempo. Verifique su conexión a internet.";
+          throw new Error(timeoutMessage);
         }
         throw error;
       }

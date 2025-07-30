@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v44";
-const API_CACHE_NAME = "inacombustible-api-cache-v45";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v44";
+const CACHE_NAME = "inacombustible-cache-v45";
+const API_CACHE_NAME = "inacombustible-api-cache-v46";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v45";
 
 // Función para limpiar todas las caches antiguas
 const clearAllOldCaches = async () => {

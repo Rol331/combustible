@@ -504,7 +504,11 @@ const createUploadFromBase64 = async (
 
     // Validar que el MIME type no esté vacío después de la optimización
     finalMimetype = file.type;
-    if (!finalMimetype || finalMimetype.trim() === "") {
+    if (
+      !finalMimetype ||
+      finalMimetype.trim() === "" ||
+      finalMimetype === "application/octet-stream"
+    ) {
       // Intentar inferir el MIME type desde la extensión del archivo
       const extension = file.name.split(".").pop()?.toLowerCase();
       const inferredMimetype = getMimeTypeFromExtension(extension);
@@ -516,7 +520,9 @@ const createUploadFromBase64 = async (
       }
 
       finalMimetype = inferredMimetype;
-      console.log(`MIME type vacío detectado, asignando: ${finalMimetype}`);
+      console.log(
+        `MIME type vacío/genérico detectado después de optimización, asignando: ${finalMimetype}`
+      );
     }
 
     return {
@@ -607,17 +613,26 @@ const transformToUpload = async (fileData: any): Promise<any> => {
       // Si es un string base64, crear Upload con nombre por defecto
       return createUploadFromBase64(fileData, "archivo.pdf", "application/pdf");
     } else if (fileData && typeof fileData === "object") {
-      if ("data" in fileData && "filename" in fileData) {
-        // Si es un objeto con data y filename, usar el mimetype original si está disponible
+      // Verificar si tiene la estructura de archivo almacenado (con propiedad 'file')
+      if ("file" in fileData && fileData.file) {
+        // Si tiene la estructura { file: { data, filename, mimetype, encoding } }
+        const fileObj = fileData.file;
+        if ("data" in fileObj && "filename" in fileObj) {
+          const mimetype = fileObj.mimetype;
+          return createUploadFromBase64(
+            fileObj.data,
+            fileObj.filename,
+            mimetype
+          );
+        }
+      } else if ("data" in fileData && "filename" in fileData) {
+        // Si es un objeto con data y filename directamente
         const mimetype = fileData.mimetype;
         return createUploadFromBase64(
           fileData.data,
           fileData.filename,
           mimetype
         );
-      } else if ("file" in fileData && fileData.file) {
-        // Si ya es un objeto Upload, devolverlo tal como está
-        return fileData.file;
       }
     }
     throw new Error("Formato de archivo no válido");

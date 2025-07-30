@@ -358,9 +358,15 @@ export default function ListaIngresoPage() {
       console.log("✓ Validación completada");
 
       console.log("Procesando archivos...");
-      // Procesar archivos sin compresión adicional
-      let documentos = archivosFiltrados(reporteIngreso.data.documentos);
-      let imagenes = archivosFiltrados(reporteIngreso.data.imagenes);
+      // Procesar archivos en el formato correcto que espera transformToUpload
+      let documentos =
+        reporteIngreso.data.documentos?.filter(
+          (archivo) => !archivosEliminados.includes(archivo.id || "")
+        ) || [];
+      let imagenes =
+        reporteIngreso.data.imagenes?.filter(
+          (archivo) => !archivosEliminados.includes(archivo.id || "")
+        ) || [];
 
       console.log(`Documentos procesados: ${documentos.length}`);
       console.log(`Imágenes procesadas: ${imagenes.length}`);

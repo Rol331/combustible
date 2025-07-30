@@ -486,11 +486,15 @@ export default function ListaSalidaPage() {
       console.log("✓ Validación completada");
 
       console.log("Procesando archivos...");
-      // Procesar archivos sin compresión adicional
-      let imagenes = archivosFiltrados(reporteSalida.data.imagenes);
-      let imagenesSustento = archivosFiltrados(
-        reporteSalida.data.imagenes_sustento
-      );
+      // Procesar archivos en el formato correcto que espera transformToUpload
+      let imagenes =
+        reporteSalida.data.imagenes?.filter(
+          (archivo) => !archivosEliminados.includes(archivo.id || "")
+        ) || [];
+      let imagenesSustento =
+        reporteSalida.data.imagenes_sustento?.filter(
+          (archivo) => !archivosEliminados.includes(archivo.id || "")
+        ) || [];
 
       console.log(`Imágenes procesadas: ${imagenes.length}`);
       console.log(

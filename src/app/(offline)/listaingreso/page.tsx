@@ -220,7 +220,7 @@ export default function ListaIngresoPage() {
                   (archivo.file as any).data.split(",")[1] ||
                   (archivo.file as any).data;
 
-                // Crear un timeout para el procesamiento de cada archivo
+                // Crear un timeout más generoso para el procesamiento de cada archivo
                 const timeoutPromise = new Promise((_, reject) => {
                   setTimeout(
                     () =>
@@ -229,7 +229,7 @@ export default function ListaIngresoPage() {
                           `Timeout procesando archivo ${archivo.file?.filename}`
                         )
                       ),
-                    10000
+                    30000 // Aumentado de 10 a 30 segundos
                   );
                 });
 
@@ -375,11 +375,11 @@ export default function ListaIngresoPage() {
 
     console.log(`Total de archivos a procesar: ${totalArchivos}`);
 
-    // Timeouts más conservadores para evitar problemas en móviles
-    const fileSizeMB = 2; // Tamaño estimado por archivo (sin compresión adicional)
+    // Timeouts más generosos para evitar problemas de timeout
+    const fileSizeMB = 3; // Tamaño estimado por archivo (más realista)
     const totalSizeMB = totalArchivos * fileSizeMB;
-    const timeoutPerMB = 5000; // 5 segundos por MB (más conservador)
-    const baseTimeout = 60000; // 60 segundos base (más conservador)
+    const timeoutPerMB = 8000; // 8 segundos por MB (más generoso)
+    const baseTimeout = 120000; // 2 minutos base (más generoso)
     let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
 
     // Ajustar timeout para móviles con conexiones lentas
@@ -391,16 +391,32 @@ export default function ListaIngresoPage() {
       navigator.maxTouchPoints > 0 ||
       (window as any).orientation !== undefined;
 
-    if (isMobile) {
-      // En móviles, aumentar el timeout un 25% adicional (más conservador)
-      operationTimeoutMs = Math.round(operationTimeoutMs * 1.25);
+    if (!isMobile) {
+      // En móviles, aumentar el timeout un 50% adicional (más generoso)
+      operationTimeoutMs = Math.round(operationTimeoutMs * 1.5);
       console.log(
         `Timeout de operación ajustado para móvil: ${operationTimeoutMs}ms`
       );
     }
 
+    // Para conexiones muy lentas, agregar tiempo extra
+    if (totalArchivos > 5) {
+      operationTimeoutMs = Math.round(operationTimeoutMs * 1.3);
+      console.log(
+        `Timeout extendido para muchos archivos: ${operationTimeoutMs}ms`
+      );
+    }
+
     console.log(
-      `Timeout de operación configurado: ${operationTimeoutMs}ms para ${totalArchivos} archivos (${totalSizeMB}MB total)`
+      `Timeout de operación configurado: ${operationTimeoutMs}ms (${Math.round(
+        operationTimeoutMs / 1000
+      )}s) para ${totalArchivos} archivos (${totalSizeMB}MB total)`
+    );
+    console.log(`Dispositivo móvil: ${isMobile ? "Sí" : "No"}`);
+    console.log(
+      `Conexión a internet: ${
+        navigator.onLine ? "Disponible" : "No disponible"
+      }`
     );
 
     const operationTimeout = setTimeout(() => {
@@ -432,12 +448,20 @@ export default function ListaIngresoPage() {
       console.log("✓ Validación completada");
 
       console.log("Procesando archivos...");
+      const startTime = Date.now();
+
       // Procesar archivos sin compresión adicional
       let documentos = await archivosFiltrados(reporteIngreso.data.documentos);
       let imagenes = await archivosFiltrados(reporteIngreso.data.imagenes);
 
-      console.log(`Documentos procesados: ${documentos.length}`);
-      console.log(`Imágenes procesadas: ${imagenes.length}`);
+      const processingTime = Date.now() - startTime;
+      console.log(
+        `Documentos procesados: ${documentos.length} en ${processingTime}ms`
+      );
+      console.log(
+        `Imágenes procesadas: ${imagenes.length} en ${processingTime}ms`
+      );
+      console.log(`Tiempo total de procesamiento: ${processingTime}ms`);
 
       console.log("Preparando datos para envío...");
       const ingresoCombustibleParams = {
@@ -462,9 +486,30 @@ export default function ListaIngresoPage() {
       };
 
       console.log("Enviando datos al servidor...");
-      const resultado = await createReporteIngresoCombustible(
-        ingresoCombustibleParams as IngresoCombustibleInput
+      const serverStartTime = Date.now();
+
+      // Crear un timeout específico para la llamada al servidor
+      const serverTimeout = Math.round(operationTimeoutMs * 0.7); // 70% del timeout total para el servidor
+      console.log(
+        `Timeout para servidor: ${serverTimeout}ms (${Math.round(
+          serverTimeout / 1000
+        )}s)`
       );
+
+      const resultado = await Promise.race([
+        createReporteIngresoCombustible(
+          ingresoCombustibleParams as IngresoCombustibleInput
+        ),
+        new Promise((_, reject) =>
+          setTimeout(
+            () => reject(new Error("Timeout en llamada al servidor")),
+            serverTimeout
+          )
+        ),
+      ]);
+
+      const serverTime = Date.now() - serverStartTime;
+      console.log(`Tiempo de respuesta del servidor: ${serverTime}ms`);
 
       console.log("Respuesta del servidor recibida:", resultado);
 

@@ -429,7 +429,7 @@ export default function ListaIngresoPage() {
 
     console.log(`Total de archivos a procesar: ${totalArchivos}`);
 
-    // Detectar si es móvil para optimizaciones
+    // Detectar si es móvil para optimizaciones (igual que listaalmacenaje)
     const isMobile =
       /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(
         navigator.userAgent || navigator.vendor || (window as any).opera

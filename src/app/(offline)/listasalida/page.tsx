@@ -543,19 +543,29 @@ export default function ListaSalidaPage() {
         return newSet;
       });
 
+      // Detectar móvil en el timeout para mostrar mensaje apropiado
+      const isMobileInTimeout =
+        /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(
+          navigator.userAgent || navigator.vendor || (window as any).opera
+        ) ||
+        "ontouchstart" in window ||
+        navigator.maxTouchPoints > 0 ||
+        (window as any).orientation !== undefined;
+
+      const timeoutMessage = isMobileInTimeout
+        ? "La sincronización tardó demasiado tiempo en móvil. Intente con menos archivos o mejor conexión."
+        : "La operación tardó demasiado tiempo. Verifique su conexión a internet.";
+
       setMensajesSincronizacion((prev) => {
         const newMap = new Map(prev);
         newMap.set(reporteSalida.id, {
-          messageError:
-            "La operación tardó demasiado tiempo. Verifique su conexión a internet.",
+          messageError: timeoutMessage,
           timestamp: Date.now(),
         });
         return newMap;
       });
 
-      toast.error(
-        "La sincronización tardó demasiado tiempo. Verifique su conexión a internet."
-      );
+      toast.error(timeoutMessage);
     }, operationTimeoutMs);
 
     try {

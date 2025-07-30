@@ -320,120 +320,32 @@ export default function ListaSalidaPage() {
         data: string; // Base64 data
       } | null;
     }[]
-  ) => {
-    try {
-      return Promise.all(
-        archivos
-          ?.filter((archivo) => !archivosEliminados.includes(archivo.id || ""))
-          .map(async (archivo, index) => {
-            try {
-              console.log(
-                `Procesando archivo ${index + 1}/${archivos.length}: ${
-                  archivo.file?.filename || "sin nombre"
-                }`
-              );
-
-              if (archivo.file && "data" in archivo.file) {
-                const base64Data =
-                  (archivo.file as any).data.split(",")[1] ||
-                  (archivo.file as any).data;
-
-                // Crear un timeout para el procesamiento de cada archivo
-                // Aumentar timeout para archivos grandes en móviles
-                const isMobile =
-                  /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(
-                    navigator.userAgent ||
-                      navigator.vendor ||
-                      (window as any).opera
-                  ) ||
-                  "ontouchstart" in window ||
-                  navigator.maxTouchPoints > 0 ||
-                  (window as any).orientation !== undefined;
-
-                const fileTimeoutMs = isMobile ? 20000 : 15000; // 20s en móvil, 15s en desktop
-
-                const timeoutPromise = new Promise((_, reject) => {
-                  setTimeout(
-                    () =>
-                      reject(
-                        new Error(
-                          `Timeout procesando archivo ${archivo.file?.filename}`
-                        )
-                      ),
-                    fileTimeoutMs
-                  );
-                });
-
-                const processPromise = (async () => {
-                  const byteCharacters = atob(base64Data);
-                  const byteArrays = [];
-
-                  for (
-                    let offset = 0;
-                    offset < byteCharacters.length;
-                    offset += 512
-                  ) {
-                    const slice = byteCharacters.slice(offset, offset + 512);
-                    const byteNumbers = new Array(slice.length);
-
-                    for (let i = 0; i < slice.length; i++) {
-                      byteNumbers[i] = slice.charCodeAt(i);
-                    }
-
-                    const byteArray = new Uint8Array(byteNumbers);
-                    byteArrays.push(byteArray);
-                  }
-
-                  const blob = new Blob(byteArrays, {
-                    type: (archivo.file as any).mimetype,
-                  });
-                  const file = new File(
-                    [blob],
-                    (archivo.file as any).filename,
-                    {
-                      type: (archivo.file as any).mimetype,
-                    }
-                  );
-
-                  return {
-                    id: archivo.id,
-                    tipo: archivo.tipo || "documento",
-                    file: Promise.resolve({
-                      filename: file.name,
-                      mimetype: file.type,
-                      encoding: "binary",
-                      createReadStream: () =>
-                        file.stream() as unknown as NodeJS.ReadableStream,
-                    }),
-                  };
-                })();
-
-                return await Promise.race([processPromise, timeoutPromise]);
-              }
-
-              return {
-                id: archivo.id,
-                tipo: archivo.tipo || "documento",
-                file: null,
-              };
-            } catch (error) {
-              console.error(
-                `Error procesando archivo ${archivo.file?.filename}:`,
-                error
-              );
-              throw new Error(
-                `Error procesando archivo ${
-                  archivo.file?.filename || "sin nombre"
-                }: ${
-                  error instanceof Error ? error.message : "Error desconocido"
-                }`
-              );
+  ): File[] => {
+    return (
+      archivos
+        ?.filter((archivo) => !archivosEliminados.includes(archivo.id || ""))
+        .map((archivo) => {
+          if (archivo.file && "data" in archivo.file) {
+            const base64Data =
+              (archivo.file as any).data.split(",")[1] ||
+              (archivo.file as any).data;
+            const byteCharacters = atob(base64Data);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+              byteNumbers[i] = byteCharacters.charCodeAt(i);
             }
-          }) || []
-      );
-    } catch (error: any) {
-      throw new Error(`Error procesando archivos: ${error.message}`);
-    }
+            const byteArray = new Uint8Array(byteNumbers);
+            const blob = new Blob([byteArray], {
+              type: (archivo.file as any).mimetype,
+            });
+            return new File([blob], (archivo.file as any).filename, {
+              type: (archivo.file as any).mimetype,
+            });
+          }
+          return null;
+        })
+        .filter((file): file is File => file !== null) || []
+    );
   };
 
   const sincronizarInforme = async (reporteSalida: ReporteSalidaLocal) => {
@@ -575,8 +487,8 @@ export default function ListaSalidaPage() {
 
       console.log("Procesando archivos...");
       // Procesar archivos sin compresión adicional
-      let imagenes = await archivosFiltrados(reporteSalida.data.imagenes);
-      let imagenesSustento = await archivosFiltrados(
+      let imagenes = archivosFiltrados(reporteSalida.data.imagenes);
+      let imagenesSustento = archivosFiltrados(
         reporteSalida.data.imagenes_sustento
       );
 
@@ -622,7 +534,7 @@ export default function ListaSalidaPage() {
 
       console.log("Enviando datos al servidor...");
       const resultado = await createReporteSalidaCombustible(
-        salidaCombustibleParams as SalidaCombustibleInput
+        salidaCombustibleParams as any
       );
 
       console.log("Respuesta del servidor recibida:", resultado);

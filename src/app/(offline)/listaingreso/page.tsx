@@ -455,7 +455,7 @@ export default function ListaIngresoPage() {
           reporteIngreso?.fecha_fin || reporteIngreso.fecha
         ).toISOString(),
         notas: reporteIngreso.data.notas,
-        tipo_guia_remision: reporteIngreso.data.tipo_guia_remision,
+        tipo_guia_remision: reporteIngreso.data.tipo_guia_remision || null,
         guia_remision: reporteIngreso.data.guia_remision || null,
         tanqueo_id: reporteIngreso.data.tanqueo_id,
         obra_id: reporteIngreso.data.obra_id,

@@ -549,8 +549,8 @@ export default function ListaAlmacenajePage() {
 
       console.log("Respuesta del servidor recibida:", resultado);
 
-      if (!resultado) {
-        throw new Error("No se recibió respuesta del servidor");
+      if (!resultado || !resultado.status) {
+        throw new Error("No se recibió respuesta válida del servidor");
       }
 
       // Limpiar timeout ya que la operación fue exitosa

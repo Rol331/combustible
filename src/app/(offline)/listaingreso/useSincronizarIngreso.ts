@@ -2,6 +2,88 @@ import { getCookie } from "@/lib/client-cookies";
 import { useRouter } from "next/navigation";
 import { IngresoCombustibleInput } from "../ingreso/ingreso.type";
 
+// Función para obtener MIME type basado en la extensión del archivo
+const getMimeTypeFromExtension = (extension?: string): string | null => {
+  if (!extension) return null;
+
+  const mimeTypes: Record<string, string> = {
+    // Imágenes
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    webp: "image/webp",
+    svg: "image/svg+xml",
+    bmp: "image/bmp",
+    ico: "image/x-icon",
+    tiff: "image/tiff",
+    tif: "image/tiff",
+    heic: "image/heic",
+    heif: "image/heif",
+
+    // Documentos
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    txt: "text/plain",
+    rtf: "application/rtf",
+    odt: "application/vnd.oasis.opendocument.text",
+    ods: "application/vnd.oasis.opendocument.spreadsheet",
+    odp: "application/vnd.oasis.opendocument.presentation",
+
+    // Archivos de texto
+    html: "text/html",
+    htm: "text/html",
+    css: "text/css",
+    js: "application/javascript",
+    json: "application/json",
+    xml: "application/xml",
+    yaml: "application/x-yaml",
+    yml: "application/x-yaml",
+
+    // Comprimidos
+    zip: "application/zip",
+    rar: "application/vnd.rar",
+    "7z": "application/x-7z-compressed",
+    tar: "application/x-tar",
+    gz: "application/gzip",
+    bz2: "application/x-bzip2",
+
+    // Audio
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    ogg: "audio/ogg",
+    m4a: "audio/mp4",
+    aac: "audio/aac",
+    flac: "audio/flac",
+    wma: "audio/x-ms-wma",
+
+    // Video
+    mp4: "video/mp4",
+    avi: "video/x-msvideo",
+    mov: "video/quicktime",
+    wmv: "video/x-ms-wmv",
+    flv: "video/x-flv",
+    webm: "video/webm",
+    mkv: "video/x-matroska",
+    m4v: "video/x-m4v",
+    "3gp": "video/3gpp",
+
+    // Otros
+    csv: "text/csv",
+    tsv: "text/tab-separated-values",
+    log: "text/plain",
+    md: "text/markdown",
+    markdown: "text/markdown",
+  };
+
+  return mimeTypes[extension] || null;
+};
+
 const CREATE_REPORTE_INGRESO_COMBUSTIBLE = `
    mutation addIngresoCombustible(
     $user_id: String!
@@ -349,7 +431,7 @@ const compressImage = async (
 const createUploadFromBase64 = async (
   base64Data: string,
   filename: string,
-  mimetype: string = "application/octet-stream"
+  mimetype?: string
 ) => {
   try {
     // Agregar timeout de 10 segundos para el procesamiento de archivos
@@ -368,15 +450,49 @@ const createUploadFromBase64 = async (
     }
 
     const blob = await response.blob();
-    let file = new File([blob], filename, { type: mimetype });
+
+    // Determinar el MIME type apropiado
+    let finalMimetype = mimetype;
+    if (!finalMimetype) {
+      // Intentar inferir el MIME type desde la extensión del archivo
+      const extension = filename.split(".").pop()?.toLowerCase();
+      const inferredMimetype = getMimeTypeFromExtension(extension);
+
+      if (!inferredMimetype && !blob.type) {
+        throw new Error(
+          `No se pudo determinar el MIME type para el archivo: ${filename}. Asegúrate de que el archivo tenga una extensión válida o proporcione un MIME type.`
+        );
+      }
+
+      finalMimetype = inferredMimetype || blob.type;
+    }
+
+    let file = new File([blob], filename, { type: finalMimetype });
 
     // Optimizar el archivo si es necesario
     console.log(`Procesando archivo: ${filename} (${file.size} bytes)`);
     file = await optimizeFile(file);
 
+    // Validar que el MIME type no esté vacío después de la optimización
+    finalMimetype = file.type;
+    if (!finalMimetype || finalMimetype.trim() === "") {
+      // Intentar inferir el MIME type desde la extensión del archivo
+      const extension = file.name.split(".").pop()?.toLowerCase();
+      const inferredMimetype = getMimeTypeFromExtension(extension);
+
+      if (!inferredMimetype) {
+        throw new Error(
+          `No se pudo determinar el MIME type para el archivo: ${file.name}. Asegúrate de que el archivo tenga una extensión válida.`
+        );
+      }
+
+      finalMimetype = inferredMimetype;
+      console.log(`MIME type vacío detectado, asignando: ${finalMimetype}`);
+    }
+
     return {
       filename: file.name,
-      mimetype: file.type,
+      mimetype: finalMimetype,
       encoding: "7bit",
       createReadStream: () => {
         const stream = new ReadableStream({
@@ -413,8 +529,8 @@ const transformToUpload = async (fileData: any): Promise<any> => {
       return createUploadFromBase64(fileData, "archivo.pdf", "application/pdf");
     } else if (fileData && typeof fileData === "object") {
       if ("data" in fileData && "filename" in fileData) {
-        // Si es un objeto con data y filename
-        const mimetype = fileData.mimetype || "application/octet-stream";
+        // Si es un objeto con data y filename, usar el mimetype original si está disponible
+        const mimetype = fileData.mimetype;
         return createUploadFromBase64(
           fileData.data,
           fileData.filename,
@@ -442,6 +558,8 @@ export const useSincronizarIngreso = () => {
   const createReporteIngresoCombustible = async (
     reporteIngreso: IngresoCombustibleInput
   ) => {
+    console.log("reporteIngreso", reporteIngreso);
+
     try {
       const token = getCookie("auth_token");
       if (!token) {

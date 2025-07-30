@@ -1,6 +1,88 @@
 import { useRouter } from "next/navigation";
 import { getCookie } from "@/lib/client-cookies";
 
+// Función para obtener MIME type basado en la extensión del archivo
+const getMimeTypeFromExtension = (extension?: string): string | null => {
+  if (!extension) return null;
+
+  const mimeTypes: Record<string, string> = {
+    // Imágenes
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    webp: "image/webp",
+    svg: "image/svg+xml",
+    bmp: "image/bmp",
+    ico: "image/x-icon",
+    tiff: "image/tiff",
+    tif: "image/tiff",
+    heic: "image/heic",
+    heif: "image/heif",
+
+    // Documentos
+    pdf: "application/pdf",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    xls: "application/vnd.ms-excel",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    txt: "text/plain",
+    rtf: "application/rtf",
+    odt: "application/vnd.oasis.opendocument.text",
+    ods: "application/vnd.oasis.opendocument.spreadsheet",
+    odp: "application/vnd.oasis.opendocument.presentation",
+
+    // Archivos de texto
+    html: "text/html",
+    htm: "text/html",
+    css: "text/css",
+    js: "application/javascript",
+    json: "application/json",
+    xml: "application/xml",
+    yaml: "application/x-yaml",
+    yml: "application/x-yaml",
+
+    // Comprimidos
+    zip: "application/zip",
+    rar: "application/vnd.rar",
+    "7z": "application/x-7z-compressed",
+    tar: "application/x-tar",
+    gz: "application/gzip",
+    bz2: "application/x-bzip2",
+
+    // Audio
+    mp3: "audio/mpeg",
+    wav: "audio/wav",
+    ogg: "audio/ogg",
+    m4a: "audio/mp4",
+    aac: "audio/aac",
+    flac: "audio/flac",
+    wma: "audio/x-ms-wma",
+
+    // Video
+    mp4: "video/mp4",
+    avi: "video/x-msvideo",
+    mov: "video/quicktime",
+    wmv: "video/x-ms-wmv",
+    flv: "video/x-flv",
+    webm: "video/webm",
+    mkv: "video/x-matroska",
+    m4v: "video/x-m4v",
+    "3gp": "video/3gpp",
+
+    // Otros
+    csv: "text/csv",
+    tsv: "text/tab-separated-values",
+    log: "text/plain",
+    md: "text/markdown",
+    markdown: "text/markdown",
+  };
+
+  return mimeTypes[extension] || null;
+};
+
 const CREATE_REPORTE_ALMACEN = `
   mutation addAlmacenCombustible(
     $user_id: String!
@@ -357,9 +439,26 @@ const transformToUpload = async (file: File) => {
     // Optimizar el archivo antes de procesarlo
     const optimizedFile = await optimizeFile(file);
 
+    // Determinar el MIME type apropiado
+    let finalMimetype = optimizedFile.type;
+    if (!finalMimetype || finalMimetype.trim() === "") {
+      // Intentar inferir el MIME type desde la extensión del archivo
+      const extension = optimizedFile.name.split(".").pop()?.toLowerCase();
+      const inferredMimetype = getMimeTypeFromExtension(extension);
+
+      if (!inferredMimetype) {
+        throw new Error(
+          `No se pudo determinar el MIME type para el archivo: ${optimizedFile.name}. Asegúrate de que el archivo tenga una extensión válida.`
+        );
+      }
+
+      finalMimetype = inferredMimetype;
+      console.log(`MIME type vacío detectado, asignando: ${finalMimetype}`);
+    }
+
     return {
       filename: optimizedFile.name,
-      mimetype: optimizedFile.type,
+      mimetype: finalMimetype,
       encoding: "7bit",
       createReadStream: () => {
         const stream = new ReadableStream({

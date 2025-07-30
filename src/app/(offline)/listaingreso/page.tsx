@@ -391,7 +391,7 @@ export default function ListaIngresoPage() {
       navigator.maxTouchPoints > 0 ||
       (window as any).orientation !== undefined;
 
-    if (!isMobile) {
+    if (isMobile) {
       // En móviles, aumentar el timeout un 50% adicional (más generoso)
       operationTimeoutMs = Math.round(operationTimeoutMs * 1.5);
       console.log(

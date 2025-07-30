@@ -189,8 +189,8 @@ export default function ListaIngresoPage() {
     }
   };
 
-  // Convertir los archivos base64 a Promises de File con timeout
-  const archivosFiltrados = (
+  // Convertir los archivos base64 a Promises de File con optimización para móviles
+  const archivosFiltrados = async (
     archivos: {
       id?: string;
       url?: string;
@@ -204,13 +204,26 @@ export default function ListaIngresoPage() {
     }[]
   ) => {
     try {
-      return Promise.all(
-        archivos
-          ?.filter((archivo) => !archivosEliminados.includes(archivo.id || ""))
-          .map(async (archivo, index) => {
+      // Detectar si es móvil para optimizaciones
+      const isMobile =
+        /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(
+          navigator.userAgent || navigator.vendor || (window as any).opera
+        ) ||
+        "ontouchstart" in window ||
+        navigator.maxTouchPoints > 0;
+
+      // Procesar archivos en lotes para evitar bloquear el UI
+      const processBatch = async (batch: any[], batchIndex: number) => {
+        console.log(
+          `Procesando lote ${batchIndex + 1} con ${batch.length} archivos`
+        );
+
+        return Promise.all(
+          batch.map(async (archivo, index) => {
             try {
+              const globalIndex = batchIndex * 10 + index;
               console.log(
-                `Procesando archivo ${index + 1}/${archivos.length}: ${
+                `Procesando archivo ${globalIndex + 1}/${archivos.length}: ${
                   archivo.file?.filename || "sin nombre"
                 }`
               );
@@ -220,7 +233,8 @@ export default function ListaIngresoPage() {
                   (archivo.file as any).data.split(",")[1] ||
                   (archivo.file as any).data;
 
-                // Crear un timeout más generoso para el procesamiento de cada archivo
+                // Timeout más generoso para móviles
+                const timeoutMs = isMobile ? 60000 : 30000; // 60s en móvil, 30s en desktop
                 const timeoutPromise = new Promise((_, reject) => {
                   setTimeout(
                     () =>
@@ -229,20 +243,26 @@ export default function ListaIngresoPage() {
                           `Timeout procesando archivo ${archivo.file?.filename}`
                         )
                       ),
-                    30000 // Aumentado de 10 a 30 segundos
+                    timeoutMs
                   );
                 });
 
                 const processPromise = (async () => {
+                  // Optimización para móviles: procesar en chunks más pequeños
+                  const chunkSize = isMobile ? 256 : 512;
                   const byteCharacters = atob(base64Data);
                   const byteArrays = [];
 
+                  // Procesar en chunks más pequeños en móviles para evitar bloqueos
                   for (
                     let offset = 0;
                     offset < byteCharacters.length;
-                    offset += 512
+                    offset += chunkSize
                   ) {
-                    const slice = byteCharacters.slice(offset, offset + 512);
+                    const slice = byteCharacters.slice(
+                      offset,
+                      offset + chunkSize
+                    );
                     const byteNumbers = new Array(slice.length);
 
                     for (let i = 0; i < slice.length; i++) {
@@ -251,6 +271,11 @@ export default function ListaIngresoPage() {
 
                     const byteArray = new Uint8Array(byteNumbers);
                     byteArrays.push(byteArray);
+
+                    // En móviles, dar tiempo al UI thread cada 10 chunks
+                    if (isMobile && byteArrays.length % 10 === 0) {
+                      await new Promise((resolve) => setTimeout(resolve, 1));
+                    }
                   }
 
                   const blob = new Blob(byteArrays, {
@@ -298,8 +323,37 @@ export default function ListaIngresoPage() {
                 }`
               );
             }
-          }) || []
-      );
+          })
+        );
+      };
+
+      // Filtrar archivos eliminados
+      const archivosFiltrados =
+        archivos?.filter(
+          (archivo) => !archivosEliminados.includes(archivo.id || "")
+        ) || [];
+
+      // Procesar en lotes de 10 archivos para evitar bloquear el UI
+      const batchSize = isMobile ? 5 : 10; // Lotes más pequeños en móviles
+      const batches = [];
+
+      for (let i = 0; i < archivosFiltrados.length; i += batchSize) {
+        batches.push(archivosFiltrados.slice(i, i + batchSize));
+      }
+
+      // Procesar lotes secuencialmente para evitar sobrecarga
+      const results = [];
+      for (let i = 0; i < batches.length; i++) {
+        const batchResults = await processBatch(batches[i], i);
+        results.push(...batchResults);
+
+        // Pausa entre lotes en móviles
+        if (isMobile && i < batches.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      }
+
+      return results;
     } catch (error: any) {
       throw new Error(`Error procesando archivos: ${error.message}`);
     }
@@ -375,14 +429,7 @@ export default function ListaIngresoPage() {
 
     console.log(`Total de archivos a procesar: ${totalArchivos}`);
 
-    // Timeouts más generosos para evitar problemas de timeout
-    const fileSizeMB = 3; // Tamaño estimado por archivo (más realista)
-    const totalSizeMB = totalArchivos * fileSizeMB;
-    const timeoutPerMB = 8000; // 8 segundos por MB (más generoso)
-    const baseTimeout = 120000; // 2 minutos base (más generoso)
-    let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
-
-    // Ajustar timeout para móviles con conexiones lentas
+    // Detectar si es móvil para optimizaciones
     const isMobile =
       /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(
         navigator.userAgent || navigator.vendor || (window as any).opera
@@ -390,6 +437,23 @@ export default function ListaIngresoPage() {
       "ontouchstart" in window ||
       navigator.maxTouchPoints > 0 ||
       (window as any).orientation !== undefined;
+
+    // Timeouts más generosos para evitar problemas de timeout
+    const fileSizeMB = 3; // Tamaño estimado por archivo (más realista)
+    const totalSizeMB = totalArchivos * fileSizeMB;
+    const timeoutPerMB = 8000; // 8 segundos por MB (más generoso)
+    const baseTimeout = 120000; // 2 minutos base (más generoso)
+    let operationTimeoutMs = Math.max(baseTimeout, totalSizeMB * timeoutPerMB);
+
+    // Para móviles con muchos archivos, aumentar significativamente el timeout
+    if (isMobile && totalArchivos > 3) {
+      operationTimeoutMs = Math.round(operationTimeoutMs * 2); // Doble tiempo en móviles con muchos archivos
+      console.log(
+        `Timeout extendido para móvil con muchos archivos: ${operationTimeoutMs}ms`
+      );
+    }
+
+    // Ajustar timeout para móviles con conexiones lentas
 
     if (isMobile) {
       // En móviles, aumentar el timeout un 50% adicional (más generoso)
@@ -427,19 +491,20 @@ export default function ListaIngresoPage() {
         return newSet;
       });
 
+      const timeoutMessage = isMobile
+        ? "La sincronización tardó demasiado tiempo en móvil. Intente con menos archivos o mejor conexión."
+        : "La operación tardó demasiado tiempo. Verifique su conexión a internet.";
+
       setMensajesSincronizacion((prev) => {
         const newMap = new Map(prev);
         newMap.set(reporteIngreso.id, {
-          messageError:
-            "La operación tardó demasiado tiempo. Verifique su conexión a internet.",
+          messageError: timeoutMessage,
           timestamp: Date.now(),
         });
         return newMap;
       });
 
-      toast.error(
-        "La sincronización tardó demasiado tiempo. Verifique su conexión a internet."
-      );
+      toast.error(timeoutMessage);
     }, operationTimeoutMs);
 
     try {
@@ -450,8 +515,10 @@ export default function ListaIngresoPage() {
       console.log("Procesando archivos...");
       const startTime = Date.now();
 
-      // Procesar archivos sin compresión adicional
+      // Procesar archivos con optimización para móviles
+      console.log("Procesando documentos...");
       let documentos = await archivosFiltrados(reporteIngreso.data.documentos);
+      console.log("Procesando imágenes...");
       let imagenes = await archivosFiltrados(reporteIngreso.data.imagenes);
 
       const processingTime = Date.now() - startTime;
@@ -462,6 +529,13 @@ export default function ListaIngresoPage() {
         `Imágenes procesadas: ${imagenes.length} en ${processingTime}ms`
       );
       console.log(`Tiempo total de procesamiento: ${processingTime}ms`);
+
+      // Advertencia si el procesamiento fue lento
+      if (processingTime > 30000) {
+        console.warn(
+          "⚠️ Procesamiento lento detectado. Considerar optimizar archivos."
+        );
+      }
 
       console.log("Preparando datos para envío...");
       const ingresoCombustibleParams = {

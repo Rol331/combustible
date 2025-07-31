@@ -502,37 +502,40 @@ export default function DebugPage() {
                 <p>No hay caches disponibles</p>
               </div>
             ) : (
-              <div className="grid gap-4">
+              <div className="grid gap-3 sm:gap-4">
                 {debugInfo?.caches.map((cache, index) => (
                   <div
                     key={index}
-                    className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-slate-700 dark:to-slate-600 rounded-2xl p-6 border border-emerald-200 dark:border-slate-600 shadow-lg hover:shadow-xl transition-all duration-300"
+                    className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-slate-700 dark:to-slate-600 rounded-2xl p-4 sm:p-6 border border-emerald-200 dark:border-slate-600 shadow-lg hover:shadow-xl transition-all duration-300"
                   >
-                    <div className="flex justify-between items-center mb-3">
-                      <div className="flex items-center gap-2">
-                        <HardDrive className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-                        <div className="font-medium text-gray-900 dark:text-white">
+                    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 mb-3">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <HardDrive className="w-4 h-4 text-gray-600 dark:text-gray-400 flex-shrink-0" />
+                        <div className="font-medium text-gray-900 dark:text-white truncate">
                           {cache.name}
                         </div>
                       </div>
                       <Badge
                         variant="outline"
-                        className="bg-white dark:bg-slate-600 text-gray-900 dark:text-white"
+                        className="bg-white dark:bg-slate-600 text-gray-900 dark:text-white flex-shrink-0 w-fit"
                       >
-                        {cache.size} elementos
+                        <span className="hidden xs:inline">
+                          {cache.size} elementos
+                        </span>
+                        <span className="xs:hidden">{cache.size}</span>
                       </Badge>
                     </div>
                     <div className="space-y-1 max-h-32 overflow-y-auto">
                       {cache.keys.slice(0, 8).map((url, urlIndex) => (
                         <div
                           key={urlIndex}
-                          className="text-xs text-gray-600 dark:text-gray-300 truncate bg-white/80 dark:bg-slate-600/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-500 shadow-sm hover:shadow-md transition-all duration-200"
+                          className="text-xs text-gray-600 dark:text-gray-300 break-all bg-white/80 dark:bg-slate-600/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-500 shadow-sm hover:shadow-md transition-all duration-200"
                         >
-                          {url}
+                          <span className="block sm:truncate">{url}</span>
                         </div>
                       ))}
                       {cache.keys.length > 8 && (
-                        <div className="text-xs text-gray-400 dark:text-gray-400 italic">
+                        <div className="text-xs text-gray-400 dark:text-gray-400 italic text-center sm:text-left">
                           ... y {cache.keys.length - 8} más
                         </div>
                       )}

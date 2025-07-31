@@ -45,6 +45,7 @@ export function middleware(request: NextRequest) {
     "/listareporte",
     "/chat",
     "/reporte",
+    "/debug",
   ].includes(request.nextUrl.pathname);
 
   // Permitir acceso a páginas públicas y offline sin autenticación

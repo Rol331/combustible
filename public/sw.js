@@ -1,27 +1,37 @@
-const CACHE_NAME = "inacombustible-cache-v45";
-const API_CACHE_NAME = "inacombustible-api-cache-v46";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v45";
+const CACHE_NAME = "inacombustible-cache-v52";
+const API_CACHE_NAME = "inacombustible-api-cache-v53";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v52";
 
 // Función para limpiar todas las caches antiguas
 const clearAllOldCaches = async () => {
   try {
     const cacheNames = await caches.keys();
+    console.log("Caches encontradas:", cacheNames);
+
+    const currentCaches = [CACHE_NAME, API_CACHE_NAME, DATA_CACHE_NAME];
+    console.log("Caches actuales:", currentCaches);
+
     const oldCaches = cacheNames.filter(
       (name) =>
         name !== CACHE_NAME &&
         name !== API_CACHE_NAME &&
         name !== DATA_CACHE_NAME &&
-        (name.includes("inacombustible") || name.includes("inacombustible"))
+        name.includes("inacombustible")
     );
 
-    await Promise.all(
-      oldCaches.map((name) => {
-        console.log("Eliminando cache antigua:", name);
-        return caches.delete(name);
-      })
-    );
+    console.log("Caches antiguas a eliminar:", oldCaches);
 
-    console.log("Limpieza de caches completada");
+    if (oldCaches.length > 0) {
+      await Promise.all(
+        oldCaches.map((name) => {
+          console.log("Eliminando cache antigua:", name);
+          return caches.delete(name);
+        })
+      );
+      console.log("Limpieza de caches completada");
+    } else {
+      console.log("No hay caches antiguas para eliminar");
+    }
   } catch (error) {
     console.error("Error limpiando caches:", error);
   }
@@ -131,7 +141,7 @@ const offlineRoutes = [
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
   console.log(
-    "Iniciando instalación del Service Worker v40 - Con optimización automática de archivos grandes y timeouts extendidos para móviles en todos los módulos"
+    "Iniciando instalación del Service Worker v53 - Con optimización automática de archivos grandes y timeouts extendidos para móviles en todos los módulos - VERSIÓN ACTUALIZADA PARA PRUEBAS CON RECARGA AUTOMÁTICA Y BOTÓN DEBUG"
   );
 
   event.waitUntil(
@@ -435,7 +445,7 @@ self.addEventListener("fetch", (event) => {
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
   console.log(
-    "Service Worker activado v42 - Con timeouts dinámicos sincronizados entre páginas y hooks, optimización móvil mejorada y detección automática de dispositivos - Forzando actualización"
+    "Service Worker activado v53 - Con timeouts dinámicos sincronizados entre páginas y hooks, optimización móvil mejorada y detección automática de dispositivos - VERSIÓN ACTUALIZADA PARA PRUEBAS CON RECARGA AUTOMÁTICA Y BOTÓN DEBUG"
   );
 
   event.waitUntil(

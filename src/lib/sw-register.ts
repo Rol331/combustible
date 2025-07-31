@@ -4,10 +4,16 @@ export function registerServiceWorker() {
       // Limpiar caches antiguos al cargar
       if ("caches" in window) {
         caches.keys().then((cacheNames) => {
+          const currentCaches = [
+            "inacombustible-cache-v52",
+            "inacombustible-api-cache-v53",
+            "inacombustible-data-cache-v52",
+          ];
+
           cacheNames.forEach((cacheName) => {
             if (
-              cacheName.includes("inacombustible-cache-v") &&
-              !cacheName.includes("v25")
+              cacheName.includes("inacombustible") &&
+              !currentCaches.includes(cacheName)
             ) {
               console.log("Eliminando cache antiguo:", cacheName);
               caches.delete(cacheName);
@@ -24,13 +30,6 @@ export function registerServiceWorker() {
         .then((registration) => {
           console.log("SW registrado exitosamente:", registration);
 
-          // Forzar actualización inmediata para clientes antiguos
-          if (registration.waiting) {
-            console.log("Forzando actualización del SW para cliente antiguo");
-            registration.waiting.postMessage({ type: "SKIP_WAITING" });
-            window.location.reload();
-          }
-
           // Verificar actualizaciones
           registration.addEventListener("updatefound", () => {
             const newWorker = registration.installing;
@@ -42,12 +41,6 @@ export function registerServiceWorker() {
                 ) {
                   // Hay una nueva versión disponible
                   console.log("Nueva versión del SW disponible");
-
-                  // Forzar actualización
-                  newWorker.postMessage({ type: "SKIP_WAITING" });
-
-                  // Recargar la página para aplicar la nueva versión
-                  window.location.reload();
                 }
               });
             }
@@ -65,6 +58,26 @@ export function registerServiceWorker() {
       }
     });
   }
+}
+
+// Función para redirigir a la página principal
+export function redirectToHome() {
+  if (typeof window !== "undefined") {
+    window.location.href = "/";
+  }
+}
+
+// Función para restaurar la sesión anterior
+export function restoreSession() {
+  if (typeof window !== "undefined") {
+    const lastPath = sessionStorage.getItem("lastPath");
+    if (lastPath) {
+      sessionStorage.removeItem("lastPath");
+      window.location.href = lastPath;
+      return true;
+    }
+  }
+  return false;
 }
 
 export function unregisterServiceWorker() {

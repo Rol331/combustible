@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import Button from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { restoreSession } from "@/lib/sw-register";
 import {
   Download,
   Smartphone,
@@ -13,6 +15,8 @@ import {
   CheckCircle,
   Globe,
   Zap,
+  Terminal,
+  Settings,
 } from "lucide-react";
 
 export default function Home() {
@@ -46,14 +50,23 @@ export default function Home() {
           await registration.update();
           // Limpiar caché
           registration.active?.postMessage({ type: "CLEAR_CACHE" });
-          // Recargar la página
-          window.location.reload();
+          // Redirigir a la página principal
+          window.location.href = "/";
         }
       } catch (error) {
         console.error("Error al limpiar caché:", error);
       }
     }
   };
+
+  // Efecto para restaurar sesión
+  useEffect(() => {
+    // Intentar restaurar la sesión anterior
+    const restored = restoreSession();
+    if (restored) {
+      console.log("Sesión restaurada exitosamente");
+    }
+  }, []);
 
   // Efectos para InstallPrompt
   useEffect(() => {
@@ -278,6 +291,27 @@ export default function Home() {
         <span className="text-sm text-gray-400">
           Funciona en cualquier dispositivo
         </span>
+      ),
+    },
+    {
+      icon: <Terminal className="h-5 w-5" />,
+      title: "Debug Console",
+      content: (
+        <div className="space-y-2">
+          <span className="text-sm text-gray-400">
+            Accede a información detallada del Service Worker y rendimiento del
+            sistema.
+          </span>
+          <Link href="/debug">
+            <Button
+              className="w-full text-sm bg-slate-700 hover:bg-slate-600 border border-slate-600 hover:border-slate-500 transition-all duration-300 cursor-pointer"
+              size="sm"
+            >
+              <Settings className="mr-2 h-4 w-4" />
+              Abrir Debug Console
+            </Button>
+          </Link>
+        </div>
       ),
     },
   ];

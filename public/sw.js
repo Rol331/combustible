@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v52";
-const API_CACHE_NAME = "inacombustible-api-cache-v53";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v52";
+const CACHE_NAME = "inacombustible-cache-v55";
+const API_CACHE_NAME = "inacombustible-api-cache-v55";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v55";
 
 // Función para limpiar todas las caches antiguas
 const clearAllOldCaches = async () => {
@@ -141,7 +141,7 @@ const offlineRoutes = [
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
   console.log(
-    "Iniciando instalación del Service Worker v53 - Con optimización automática de archivos grandes y timeouts extendidos para móviles en todos los módulos - VERSIÓN ACTUALIZADA PARA PRUEBAS CON RECARGA AUTOMÁTICA Y BOTÓN DEBUG"
+    "Iniciando instalación del Service Worker v55 - Con optimización automática de archivos grandes y timeouts extendidos para móviles en todos los módulos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
   );
 
   event.waitUntil(
@@ -266,15 +266,52 @@ self.addEventListener("fetch", (event) => {
                 <title>Error de Conexión</title>
                 <meta name="viewport" content="width=device-width, initial-scale=1">
                 <style>
-                  body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
-                  .error { color: #666; margin: 20px 0; }
-                  .retry { background: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+                  body { 
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+                    text-align: center; 
+                    padding: 20px; 
+                    background: #f5f5f5;
+                    margin: 0;
+                  }
+                  .container {
+                    max-width: 400px;
+                    margin: 50px auto;
+                    background: white;
+                    padding: 30px;
+                    border-radius: 10px;
+                    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+                  }
+                  .error { 
+                    color: #666; 
+                    margin: 20px 0; 
+                    line-height: 1.5;
+                  }
+                  .retry { 
+                    background: #007bff; 
+                    color: white; 
+                    padding: 12px 24px; 
+                    border: none; 
+                    border-radius: 6px; 
+                    cursor: pointer; 
+                    font-size: 16px;
+                    transition: background 0.2s;
+                  }
+                  .retry:hover {
+                    background: #0056b3;
+                  }
+                  .icon {
+                    font-size: 48px;
+                    margin-bottom: 20px;
+                  }
                 </style>
               </head>
-              <body>
-                <h2>Error de Conexión</h2>
-                <p class="error">No se pudo cargar la página. Verifica tu conexión a internet.</p>
-                <button class="retry" onclick="window.location.reload()">Reintentar</button>
+                            <body>
+                <div class="container">
+                  <div class="icon">📡</div>
+                  <h2>Sin Conexión</h2>
+                  <p class="error">No se pudo cargar la página. Verifica tu conexión a internet e intenta nuevamente.</p>
+                  <button class="retry" onclick="window.location.reload()">Reintentar</button>
+                </div>
               </body>
               </html>
               `,
@@ -445,7 +482,7 @@ self.addEventListener("fetch", (event) => {
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
   console.log(
-    "Service Worker activado v53 - Con timeouts dinámicos sincronizados entre páginas y hooks, optimización móvil mejorada y detección automática de dispositivos - VERSIÓN ACTUALIZADA PARA PRUEBAS CON RECARGA AUTOMÁTICA Y BOTÓN DEBUG"
+    "Service Worker activado v55 - Con timeouts dinámicos sincronizados entre páginas y hooks, optimización móvil mejorada y detección automática de dispositivos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
   );
 
   event.waitUntil(

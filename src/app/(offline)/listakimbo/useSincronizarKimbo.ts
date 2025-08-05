@@ -84,7 +84,7 @@ const getMimeTypeFromExtension = (extension?: string): string | null => {
 };
 
 const CREATE_REPORTE_KIMBO = `
-   mutation addReporteKimbo(
+   mutation addReporteKimboMobile(
     $reportante_id: String!
     $usuario_id: String!
     $nivel_kimbo: Float!
@@ -94,7 +94,7 @@ const CREATE_REPORTE_KIMBO = `
     $imagenes: [Upload]
     $obra_id: String!
   ) {
-    addReporteKimbo(
+    addReporteKimboMobile(
       reportante_id: $reportante_id
       usuario_id: $usuario_id
       nivel_kimbo: $nivel_kimbo
@@ -106,9 +106,7 @@ const CREATE_REPORTE_KIMBO = `
     ) {
       status
       message
-      data {
-        id
-      }
+      id
     }
   }
 `;
@@ -652,7 +650,7 @@ export const useSincronizarKimbo = () => {
         }
 
         console.log("Sincronización completada exitosamente");
-        return result.data.addReporteKimbo;
+        return result.data.addReporteKimboMobile;
       } catch (error: unknown) {
         clearTimeout(timeoutId);
         if (error instanceof Error && error.name === "AbortError") {

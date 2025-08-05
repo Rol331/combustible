@@ -84,7 +84,7 @@ const getMimeTypeFromExtension = (extension?: string): string | null => {
 };
 
 const CREATE_REPORTE_ALMACEN = `
-  mutation addAlmacenCombustible(
+  mutation addAlmacenCombustibleMobile(
     $user_id: String!
     $reportante_id: String!
     $responsable_id: String!
@@ -101,7 +101,7 @@ const CREATE_REPORTE_ALMACEN = `
     $fecha_inicio: Date!
     $fecha_fin: Date!
   ) {
-    addAlmacenCombustible(
+    addAlmacenCombustibleMobile(
       user_id: $user_id
       reportante_id: $reportante_id
       responsable_id: $responsable_id
@@ -120,9 +120,7 @@ const CREATE_REPORTE_ALMACEN = `
     ) {
       status
       message
-      data {
-        id
-      }
+      id
     }
   }
 `;
@@ -738,7 +736,7 @@ export const useSincronizarAlmacenaje = () => {
         }
 
         console.log("Sincronización de almacenaje completada exitosamente");
-        return result.data.addAlmacenCombustible;
+        return result.data.addAlmacenCombustibleMobile;
       } catch (error: unknown) {
         clearTimeout(timeoutId);
         if (error instanceof Error && error.name === "AbortError") {

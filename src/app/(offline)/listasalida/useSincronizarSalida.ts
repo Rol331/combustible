@@ -127,6 +127,8 @@ const CREATE_REPORTE_SALIDA_COMBUSTIBLE = `
       nombre_equipo_nuevo: $nombre_equipo_nuevo
       imagenes_sustento: $imagenes_sustento
     ) {
+      status
+      message
       id
     }
   }

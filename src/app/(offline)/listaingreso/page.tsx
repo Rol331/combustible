@@ -400,8 +400,10 @@ export default function ListaIngresoPage() {
 
       console.log("Respuesta del servidor recibida:", resultado);
 
-      if (!resultado) {
-        throw new Error("No se recibió respuesta válida del servidor");
+      if (!resultado || !resultado.status) {
+        throw new Error(
+          resultado?.message || "No se recibió respuesta del servidor"
+        );
       }
 
       // Limpiar timeout ya que la operación fue exitosa

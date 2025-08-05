@@ -117,7 +117,9 @@ const CREATE_REPORTE_INGRESO_COMBUSTIBLE = `
       tanqueo_id: $tanqueo_id
       obra_id: $obra_id
     ) {
-     id
+      status
+      message
+      id
     }
   }
 `;

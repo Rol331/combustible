@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v56";
-const API_CACHE_NAME = "inacombustible-api-cache-v56";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v56";
+const CACHE_NAME = "inacombustible-cache-v57";
+const API_CACHE_NAME = "inacombustible-api-cache-v57";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v57";
 
 // Función para limpiar todas las caches antiguas
 const clearAllOldCaches = async () => {
@@ -93,7 +93,7 @@ const precacheCommonEditRoutes = async (cache) => {
   }
 };
 
-// URLs a cachear - incluyendo explícitamente archivos CSS
+// URLs a cachear - solo recursos estáticos y página principal
 const urlsToCache = [
   "/",
   "/manifest.webmanifest",
@@ -101,24 +101,6 @@ const urlsToCache = [
   "/icons/pwa-icon144.svg",
   "/icons/pwa-icon512.svg",
   "/icons/icon.svg",
-  "/panel",
-  "/reporte",
-  "/listareporte",
-  "/rpredictivo",
-  "/informe",
-  "/ingreso",
-  "/salida",
-  "/kimbo",
-  "/listaingreso",
-  "/listasalida",
-  "/listakimbo",
-  "/almacenaje",
-  "/listaalmacenaje",
-  // Rutas con parámetros comunes para edición
-  "/ingreso?edit=",
-  "/salida?edit=",
-  "/kimbo?edit=",
-  "/almacenaje?edit=",
 ];
 
 // Lista de rutas que sabemos que son offline
@@ -141,7 +123,7 @@ const offlineRoutes = [
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
   console.log(
-    "Iniciando instalación del Service Worker v56 - Con optimización automática de archivos grandes y timeouts extendidos para móviles en todos los módulos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
+    "Iniciando instalación del Service Worker v57 - Con optimización automática de archivos grandes y timeouts extendidos para móviles en todos los módulos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
   );
 
   event.waitUntil(
@@ -164,12 +146,8 @@ self.addEventListener("install", (event) => {
         })
       );
 
-      // Intentar precargar rutas de edición comunes
-      try {
-        await precacheCommonEditRoutes(cache);
-      } catch (error) {
-        console.log("Error precargando rutas de edición:", error);
-      }
+      // No precargar rutas dinámicas durante la instalación
+      // Se cargarán bajo demanda cuando el usuario las visite
     })()
   );
 
@@ -211,132 +189,100 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Estrategia: Cache First para rutas offline
+  // Estrategia: Network First con fallback a cache para rutas offline
   if (offlineRoutes.includes(path)) {
     event.respondWith(
       (async () => {
         try {
-          // Para rutas con parámetros, usar la función helper
-          if (url.search) {
-            const response = await handleRouteWithParams(
-              event.request,
-              url,
-              path
-            );
-            if (response) {
-              return response;
-            }
-          }
-
-          // Para rutas sin parámetros, usar estrategia normal
-          const cachedResponse = await caches.match(event.request);
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-
-          try {
-            const networkResponse = await fetch(event.request);
-            if (networkResponse && networkResponse.status === 200) {
-              const responseToCache = networkResponse.clone();
-              const cache = await caches.open(CACHE_NAME);
-              await cache.put(event.request, responseToCache);
-
-              // Si es una ruta con parámetros, también cachear la ruta base
-              if (url.search) {
-                const baseUrl = new URL(path, url.origin);
-                await cache.put(baseUrl, responseToCache.clone());
-              }
-            }
+          // Primero intentar fetch desde la red
+          const networkResponse = await fetch(event.request);
+          if (networkResponse && networkResponse.status === 200) {
+            // Cachear la respuesta exitosa
+            const responseToCache = networkResponse.clone();
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(event.request, responseToCache);
             return networkResponse;
-          } catch (error) {
-            console.log("Error en fetch para:", url.href, error);
-
-            // Intentar servir la página principal como fallback
-            const fallbackResponse = await caches.match("/");
-            if (fallbackResponse) {
-              return fallbackResponse;
-            }
-
-            // Si no hay fallback, devolver una página de error personalizada
-            return new Response(
-              `
-              <!DOCTYPE html>
-              <html>
-              <head>
-                <title>Error de Conexión</title>
-                <meta name="viewport" content="width=device-width, initial-scale=1">
-                <style>
-                  body { 
-                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
-                    text-align: center; 
-                    padding: 20px; 
-                    background: #f5f5f5;
-                    margin: 0;
-                  }
-                  .container {
-                    max-width: 400px;
-                    margin: 50px auto;
-                    background: white;
-                    padding: 30px;
-                    border-radius: 10px;
-                    box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-                  }
-                  .error { 
-                    color: #666; 
-                    margin: 20px 0; 
-                    line-height: 1.5;
-                  }
-                  .retry { 
-                    background: #007bff; 
-                    color: white; 
-                    padding: 12px 24px; 
-                    border: none; 
-                    border-radius: 6px; 
-                    cursor: pointer; 
-                    font-size: 16px;
-                    transition: background 0.2s;
-                  }
-                  .retry:hover {
-                    background: #0056b3;
-                  }
-                  .icon {
-                    font-size: 48px;
-                    margin-bottom: 20px;
-                  }
-                </style>
-              </head>
-                            <body>
-                <div class="container">
-                  <div class="icon">📡</div>
-                  <h2>Sin Conexión</h2>
-                  <p class="error">No se pudo cargar la página. Verifica tu conexión a internet e intenta nuevamente.</p>
-                  <button class="retry" onclick="window.location.reload()">Reintentar</button>
-                </div>
-              </body>
-              </html>
-              `,
-              {
-                status: 503,
-                statusText: "Service Unavailable",
-                headers: { "Content-Type": "text/html" },
-              }
-            );
           }
         } catch (error) {
-          console.error("Error general en service worker:", error);
+          console.log("Error en fetch para:", url.href, error);
+        }
 
-          // Fallback final a la página principal
-          const fallbackResponse = await caches.match("/");
-          if (fallbackResponse) {
-            return fallbackResponse;
-          }
+        // Si falla la red, buscar en cache
+        const cachedResponse = await caches.match(event.request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
 
-          // Respuesta de error mínima
-          return new Response("Error de conexión", {
+        // Si no hay en cache, intentar servir la página principal
+        const fallbackResponse = await caches.match("/");
+        if (fallbackResponse) {
+          return fallbackResponse;
+        }
+
+        // Fallback final: página de error offline
+        return new Response(
+          `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <title>Modo Offline</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>
+              body { 
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+                text-align: center; 
+                padding: 20px; 
+                background: #f5f5f5;
+                margin: 0;
+              }
+              .container {
+                max-width: 400px;
+                margin: 50px auto;
+                background: white;
+                padding: 30px;
+                border-radius: 10px;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+              }
+              .error { 
+                color: #666; 
+                margin: 20px 0; 
+                line-height: 1.5;
+              }
+              .retry { 
+                background: #007bff; 
+                color: white; 
+                padding: 12px 24px; 
+                border: none; 
+                border-radius: 6px; 
+                cursor: pointer; 
+                font-size: 16px;
+                transition: background 0.2s;
+              }
+              .retry:hover {
+                background: #0056b3;
+              }
+              .icon {
+                font-size: 48px;
+                margin-bottom: 20px;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <div class="icon">📱</div>
+              <h2>Modo Offline</h2>
+              <p class="error">Esta página no está disponible sin conexión. Conecta a internet para acceder.</p>
+              <button class="retry" onclick="window.location.reload()">Reintentar</button>
+            </div>
+          </body>
+          </html>
+          `,
+          {
             status: 503,
             statusText: "Service Unavailable",
-          });
-        }
+            headers: { "Content-Type": "text/html" },
+          }
+        );
       })()
     );
     return;
@@ -482,7 +428,7 @@ self.addEventListener("fetch", (event) => {
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
   console.log(
-    "Service Worker activado v56 - Con timeouts dinámicos sincronizados entre páginas y hooks, optimización móvil mejorada y detección automática de dispositivos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
+    "Service Worker activado v57 - Con timeouts dinámicos sincronizados entre páginas y hooks, optimización móvil mejorada y detección automática de dispositivos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
   );
 
   event.waitUntil(

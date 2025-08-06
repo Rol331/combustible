@@ -14,13 +14,23 @@ import Button from "@/components/ui/button";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { DBStore, getItems, saveItems } from "@/lib/db/indexedDB";
-import { Usuario } from "@/types/tipos.types";
+import {
+  DBStore,
+  getEmpleados,
+  getItems,
+  getObras,
+  getTanqueosCombustibles,
+  getUsuarios,
+  saveItems,
+} from "@/lib/db/indexedDB";
+import { Obra, Usuario } from "@/types/tipos.types";
 import { Combustible } from "@/types/combustible.types";
 import { SalidaCombustibleInput } from "../salida/salida.type";
 import { useSincronizarSalida } from "./useSincronizarSalida";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
 import SyncDebugger from "@/components/debug/SyncDebugger";
+import { TanqueoCombustible } from "@/types/tanqueoCombustible.types";
+import { Empleado } from "@/types/empleado.types";
 
 interface ReporteSalidaLocal {
   id: string;
@@ -49,6 +59,15 @@ export default function ListaSalidaPage() {
   const [sincronizando, setSincronizando] = useState<string | null>(null);
   const [archivosEliminados, setArchivosEliminados] = useState<string[]>([]);
   const { createReporteSalidaCombustible } = useSincronizarSalida();
+
+  const [tanqueosCombustibles, setTanqueosCombustibles] = useState<
+    TanqueoCombustible[]
+  >([]);
+  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [empleados, setEmpleados] = useState<Empleado[]>([]);
+  const [obras, setObras] = useState<Obra[]>([]);
+
+  const [loadingExport, setLoadingExport] = useState(false);
 
   // Estado para manejar mensajes de sincronización por ID con timestamp
   const [mensajesSincronizacion, setMensajesSincronizacion] = useState<
@@ -111,9 +130,29 @@ export default function ListaSalidaPage() {
         DBStore.REPORTES_SALIDA
       );
 
-      setReportesSalida(
-        reportes.sort((a, b) => (b.codigo || 0) - (a.codigo || 0))
-      );
+      if (reportes.length > 0) {
+        setReportesSalida(
+          reportes.sort((a, b) => (b.codigo || 0) - (a.codigo || 0))
+        );
+
+        const [
+          tanqueosCombustiblesData,
+          usuariosData,
+          empleadosData,
+          obrasData,
+        ] = await Promise.all([
+          getTanqueosCombustibles().catch(() => []),
+          getUsuarios().catch(() => []),
+          getEmpleados().catch(() => []),
+          getObras().catch(() => []),
+        ]);
+
+        if (tanqueosCombustiblesData.length > 0)
+          setTanqueosCombustibles(tanqueosCombustiblesData);
+        if (usuariosData.length > 0) setUsuarios(usuariosData);
+        if (empleadosData.length > 0) setEmpleados(empleadosData);
+        if (obrasData.length > 0) setObras(obrasData);
+      }
     } catch (error) {
       console.error("Error al cargar informes locales:", error);
       toast.error(
@@ -642,6 +681,74 @@ export default function ListaSalidaPage() {
     );
   }
 
+  const exportData = async () => {
+    try {
+      setLoadingExport(true);
+      const dataStr = JSON.stringify(
+        reportesSalida.map((reporte) => {
+          let autorizado_por = usuarios.find(
+            (u) => u.id == reporte.data.responsable_id
+          );
+          let empleado_recibido = empleados.find(
+            (e) => e.id == reporte.data.personal_id
+          );
+          let obra = obras.find((o) => o.id == reporte.data.obra_id);
+
+          let tanqueo = tanqueosCombustibles.find(
+            (t) => t.id == reporte.data.tanqueo_id
+          );
+
+          let equipo = reporte.equipo
+            ? reporte.equipo.nombre
+            : reporte.equipo_nuevo;
+
+          return {
+            reportante:
+              reporte.reportante.nombres + " " + reporte.reportante.apellidos,
+            autorizado_por:
+              autorizado_por?.nombres + " " + autorizado_por?.apellidos,
+            empleado_recibido:
+              empleado_recibido?.nombres + " " + empleado_recibido?.apellidos,
+            obra: obra?.nombre,
+            combustible: reporte.combustible.nombre,
+            tanqueo: tanqueo?.nombre,
+            maquinaria: equipo,
+            tipo_maquinaria: reporte.data.nombre_equipo_nuevo
+              ? "Nuevo"
+              : "Existente",
+            cantidad_galones: reporte.cantidad_galones,
+            horometro: reporte.data.horometro || "",
+            foto_equipo: reporte.data?.foto_equipo || "",
+            archivos_sustento: reporte.data?.imagenes_sustento || [],
+            notas_incidente: reporte.data.notas || "",
+            imagenes_incidente: reporte.data?.imagenes || [],
+            estado: reporte.estado,
+          };
+        }),
+        null,
+        2
+      );
+      const dataBlob = new Blob([dataStr], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(dataBlob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `reportes-salida-${
+        new Date().toISOString().split("T")[0]
+      }.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success("Datos exportados correctamente");
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoadingExport(false);
+    }
+  };
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen bg-gray-900 text-white">
@@ -662,6 +769,28 @@ export default function ListaSalidaPage() {
               <HomeIcon className="w-4 h-4 text-gray-300" />
             </Link>
           </div>
+
+          {/* Export Data Button */}
+          {reportesSalida.length > 0 && (
+            <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3">
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={loadingExport}
+                onClick={exportData}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs py-2 cursor-pointer"
+              >
+                {loadingExport ? (
+                  <>
+                    <LoadingSpinner size="sm" />
+                    <span>Exportando...</span>
+                  </>
+                ) : (
+                  "📊 Exportar Data"
+                )}
+              </Button>
+            </div>
+          )}
 
           {isLoading ? (
             <div className="flex justify-center items-center h-64">

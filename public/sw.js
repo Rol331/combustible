@@ -1,6 +1,6 @@
-const CACHE_NAME = "inacombustible-cache-v55";
-const API_CACHE_NAME = "inacombustible-api-cache-v55";
-const DATA_CACHE_NAME = "inacombustible-data-cache-v55";
+const CACHE_NAME = "inacombustible-cache-v56";
+const API_CACHE_NAME = "inacombustible-api-cache-v56";
+const DATA_CACHE_NAME = "inacombustible-data-cache-v56";
 
 // Función para limpiar todas las caches antiguas
 const clearAllOldCaches = async () => {
@@ -141,7 +141,7 @@ const offlineRoutes = [
 // Instalación del Service Worker
 self.addEventListener("install", (event) => {
   console.log(
-    "Iniciando instalación del Service Worker v55 - Con optimización automática de archivos grandes y timeouts extendidos para móviles en todos los módulos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
+    "Iniciando instalación del Service Worker v56 - Con optimización automática de archivos grandes y timeouts extendidos para móviles en todos los módulos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
   );
 
   event.waitUntil(
@@ -482,7 +482,7 @@ self.addEventListener("fetch", (event) => {
 // Evento de activate - limpiar caché antigua
 self.addEventListener("activate", (event) => {
   console.log(
-    "Service Worker activado v55 - Con timeouts dinámicos sincronizados entre páginas y hooks, optimización móvil mejorada y detección automática de dispositivos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
+    "Service Worker activado v56 - Con timeouts dinámicos sincronizados entre páginas y hooks, optimización móvil mejorada y detección automática de dispositivos - VERSIÓN ACTUALIZADA CON MEJORAS DE RENDIMIENTO"
   );
 
   event.waitUntil(

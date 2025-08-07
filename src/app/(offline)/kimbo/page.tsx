@@ -834,43 +834,48 @@ function KimboForm() {
           {/* Nivel del kimbo */}
           <div>
             <label className="block text-sm font-medium text-zinc-200">
-              Nivel del Kimbo *
+              Nivel del Kimbo (cm) *
             </label>
-            <input
-              type="number"
-              className={`w-full bg-gray-800 border rounded-lg p-2 text-zinc-100 mt-1 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
-                errores.nivel_kimbo
-                  ? "!border-red-500 focus:!ring-red-500 focus:!border-red-500"
-                  : "!border-zinc-700"
-              }`}
-              value={kimbo.nivel_kimbo.toString()}
-              onChange={(e) => {
-                const newValor = e.target.value;
-                setKimbo({
-                  ...kimbo,
-                  nivel_kimbo: parseFloat(newValor) || 0,
-                });
-                // Validar en tiempo real solo si se ha intentado enviar
-                if (hasAttemptedSubmit) {
-                  setTimeout(() => {
-                    if (newValor && parseFloat(newValor) > 0) {
-                      setErrores((prev: any) => ({
-                        ...prev,
-                        nivel_kimbo: undefined,
-                      }));
-                    } else {
-                      setErrores((prev: any) => ({
-                        ...prev,
-                        nivel_kimbo: "Ingrese un nivel válido del kimbo",
-                      }));
-                    }
-                  }, 100);
-                }
-              }}
-              min={0}
-              step="0.01"
-              placeholder="Ingrese el nivel del kimbo"
-            />
+            <div className="relative">
+              <input
+                type="number"
+                className={`w-full bg-gray-800 border rounded-lg p-2 pr-12 text-zinc-100 mt-1 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition ${
+                  errores.nivel_kimbo
+                    ? "!border-red-500 focus:!ring-red-500 focus:!border-red-500"
+                    : "!border-zinc-700"
+                }`}
+                value={kimbo.nivel_kimbo.toString()}
+                onChange={(e) => {
+                  const newValor = e.target.value;
+                  setKimbo({
+                    ...kimbo,
+                    nivel_kimbo: parseFloat(newValor) || 0,
+                  });
+                  // Validar en tiempo real solo si se ha intentado enviar
+                  if (hasAttemptedSubmit) {
+                    setTimeout(() => {
+                      if (newValor && parseFloat(newValor) > 0) {
+                        setErrores((prev: any) => ({
+                          ...prev,
+                          nivel_kimbo: undefined,
+                        }));
+                      } else {
+                        setErrores((prev: any) => ({
+                          ...prev,
+                          nivel_kimbo: "Ingrese un nivel válido del kimbo",
+                        }));
+                      }
+                    }, 100);
+                  }
+                }}
+                min={0}
+                step="0.01"
+                placeholder="Ingrese el nivel del kimbo"
+              />
+              <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                <span className="text-sm text-zinc-400">cm</span>
+              </div>
+            </div>
             {errores.nivel_kimbo && (
               <p className="text-xs text-red-400 mt-1">{errores.nivel_kimbo}</p>
             )}

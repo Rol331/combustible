@@ -545,7 +545,7 @@ export default function ListaSalidaPage() {
 
                         {/* Nivel de kimbo */}
                         <p className="text-xs text-gray-400">
-                          Nivel de kimbo: {reporteKimbo.data.nivel_kimbo}
+                          Nivel de kimbo: {reporteKimbo.data.nivel_kimbo} cm
                         </p>
                       </div>
                       {/* Estado */}

@@ -843,7 +843,7 @@ export default function ListaSalidaPage() {
           autorizado_por: autorizado_por,
           empleado_recibido: empleado_recibido,
           
-          // Información de ubicación y recursos
+          // Información de ubicación y recursoss
           obra: obra,
           combustible: getSafeValue(combustible, 'nombre', 'No disponible'),
           tanqueo: tanqueo,

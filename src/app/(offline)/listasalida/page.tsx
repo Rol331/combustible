@@ -68,6 +68,7 @@ export default function ListaSalidaPage() {
   const [obras, setObras] = useState<Obra[]>([]);
 
   const [loadingExport, setLoadingExport] = useState(false);
+  const [loadingExportRobusto, setLoadingExportRobusto] = useState(false);
 
   // Estado para manejar mensajes de sincronización por ID con timestamp
   const [mensajesSincronizacion, setMensajesSincronizacion] = useState<
@@ -749,6 +750,155 @@ export default function ListaSalidaPage() {
     }
   };
 
+  // Nueva función para exportar datos robustos desde IndexedDB
+  const exportDataRobusto = async () => {
+    try {
+      setLoadingExportRobusto(true);
+      
+      // Obtener datos directamente desde IndexedDB sin procesar
+      const reportesRaw = await getItems<ReporteSalidaLocal>(DBStore.REPORTES_SALIDA);
+      
+      if (reportesRaw.length === 0) {
+        toast.error("No hay datos para exportar");
+        return;
+      }
+
+      // Función auxiliar para obtener valor seguro de un objeto anidado
+      const getSafeValue = (obj: any, path: string, defaultValue: any = "") => {
+        try {
+          return path.split('.').reduce((current, key) => {
+            return current && current[key] !== undefined ? current[key] : defaultValue;
+          }, obj);
+        } catch {
+          return defaultValue;
+        }
+      };
+
+      // Función auxiliar para obtener nombre completo de forma segura
+      const getFullName = (person: any) => {
+        if (!person) return "No disponible";
+        const nombres = getSafeValue(person, 'nombres', '');
+        const apellidos = getSafeValue(person, 'apellidos', '');
+        return `${nombres} ${apellidos}`.trim() || "No disponible";
+      };
+
+      // Función auxiliar para obtener información de referencia
+      const getReferenceInfo = (id: string, referenceArray: any[], nameField: string = 'nombre') => {
+        if (!id || !referenceArray) return "No disponible";
+        const item = referenceArray.find(item => item?.id === id);
+        return getSafeValue(item, nameField, "No disponible");
+      };
+
+      const processedData = reportesRaw.map((reporte) => {
+        // Extraer información básica de forma segura
+        const reportante = getSafeValue(reporte, 'reportante', {});
+        const combustible = getSafeValue(reporte, 'combustible', {});
+        const data = getSafeValue(reporte, 'data', {});
+        const equipo = getSafeValue(reporte, 'equipo', null);
+
+        // Obtener información de referencias de forma segura
+        const autorizado_por = getReferenceInfo(
+          getSafeValue(data, 'responsable_id'), 
+          usuarios, 
+          'nombres'
+        );
+        const empleado_recibido = getReferenceInfo(
+          getSafeValue(data, 'personal_id'), 
+          empleados, 
+          'nombres'
+        );
+        const obra = getReferenceInfo(
+          getSafeValue(data, 'obra_id'), 
+          obras, 
+          'nombre'
+        );
+        const tanqueo = getReferenceInfo(
+          getSafeValue(data, 'tanqueo_id'), 
+          tanqueosCombustibles, 
+          'nombre'
+        );
+
+        // Determinar información del equipo
+        let maquinaria = "No disponible";
+        let tipo_maquinaria = "No disponible";
+        
+        if (equipo && equipo.nombre) {
+          maquinaria = equipo.nombre;
+          tipo_maquinaria = "Existente";
+        } else if (getSafeValue(reporte, 'equipo_nuevo')) {
+          maquinaria = getSafeValue(reporte, 'equipo_nuevo');
+          tipo_maquinaria = "Nuevo";
+        }
+
+        // Construir objeto de datos procesados
+        const processedReport = {
+          // Información básica del reporte
+          id: getSafeValue(reporte, 'id', ''),
+          codigo: getSafeValue(reporte, 'codigo', ''),
+          fecha: getSafeValue(reporte, 'fecha', ''),
+          estado: getSafeValue(reporte, 'estado', 'pendiente'),
+          
+          // Información de personas
+          reportante: getFullName(reportante),
+          autorizado_por: autorizado_por,
+          empleado_recibido: empleado_recibido,
+          
+          // Información de ubicación y recursos
+          obra: obra,
+          combustible: getSafeValue(combustible, 'nombre', 'No disponible'),
+          tanqueo: tanqueo,
+          maquinaria: maquinaria,
+          tipo_maquinaria: tipo_maquinaria,
+          
+          // Información de cantidad
+          cantidad_galones: getSafeValue(reporte, 'cantidad_galones', 0),
+          horometro: getSafeValue(data, 'horometro', ''),
+          
+          // Información de archivos
+          foto_equipo: getSafeValue(data, 'foto_equipo', ''),
+          archivos_sustento: getSafeValue(data, 'imagenes_sustento', []),
+          imagenes_incidente: getSafeValue(data, 'imagenes', []),
+          
+          // Información adicional
+          notas_incidente: getSafeValue(data, 'notas', ''),
+          
+          // Datos raw para debugging (opcional)
+          datos_raw: {
+            reportante_completo: reportante,
+            combustible_completo: combustible,
+            data_completa: data,
+            equipo_completo: equipo
+          }
+        };
+
+        return processedReport;
+      });
+
+      // Crear archivo de exportación
+      const dataStr = JSON.stringify(processedData, null, 2);
+      const dataBlob = new Blob([dataStr], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(dataBlob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `reportes-salida-robusto-${
+        new Date().toISOString().split("T")[0]
+      }.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      toast.success(`Datos exportados correctamente (${processedData.length} registros)`);
+    } catch (error) {
+      console.error("Error al exportar datos robustos:", error);
+      toast.error("Error al exportar los datos. Verifique la consola para más detalles.");
+    } finally {
+      setLoadingExportRobusto(false);
+    }
+  };
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen bg-gray-900 text-white">
@@ -770,9 +920,9 @@ export default function ListaSalidaPage() {
             </Link>
           </div>
 
-          {/* Export Data Button */}
+          {/* Export Data Buttons */}
           {reportesSalida.length > 0 && (
-            <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3">
+            <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3 space-y-2">
               <Button
                 variant="primary"
                 size="sm"
@@ -787,6 +937,23 @@ export default function ListaSalidaPage() {
                   </>
                 ) : (
                   "📊 Exportar Data"
+                )}
+              </Button>
+              
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={loadingExportRobusto}
+                onClick={exportDataRobusto}
+                className="w-full bg-green-600 hover:bg-green-700 text-white text-xs py-2 cursor-pointer"
+              >
+                {loadingExportRobusto ? (
+                  <>
+                    <LoadingSpinner size="sm" />
+                    <span>Exportando...</span>
+                  </>
+                ) : (
+                  "🛡️ Exportar Data Robusto"
                 )}
               </Button>
             </div>

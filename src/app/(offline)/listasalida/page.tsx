@@ -22,6 +22,7 @@ import {
   getTanqueosCombustibles,
   getUsuarios,
   saveItems,
+  checkDBStatus,
 } from "@/lib/db/indexedDB";
 import { Obra, Usuario } from "@/types/tipos.types";
 import { Combustible } from "@/types/combustible.types";
@@ -750,13 +751,35 @@ export default function ListaSalidaPage() {
     }
   };
 
-  // Nueva función para exportar datos robustos desde IndexedDB
-  const exportDataRobusto = async () => {
+  // Función para exportar solo datos JSON sin imágenes
+  const exportDataJSON = async () => {
     try {
       setLoadingExportRobusto(true);
       
+      // Verificar que IndexedDB esté disponible
+      if (typeof window === "undefined" || !window.indexedDB) {
+        toast.error("IndexedDB no está disponible en este navegador");
+        return;
+      }
+
+      console.log("Iniciando exportación de datos JSON...");
+      
+      // Verificar el estado de la base de datos
+      try {
+        const dbStatus = await checkDBStatus();
+        if (!dbStatus) {
+          toast.error("La base de datos no está disponible. Intente recargar la página.");
+          return;
+        }
+      } catch (dbError) {
+        console.error("Error verificando estado de la base de datos:", dbError);
+        toast.error("Error al verificar la base de datos. Intente recargar la página.");
+        return;
+      }
+      
       // Obtener datos directamente desde IndexedDB sin procesar
       const reportesRaw = await getItems<ReporteSalidaLocal>(DBStore.REPORTES_SALIDA);
+      console.log("Reportes obtenidos:", reportesRaw.length);
       
       if (reportesRaw.length === 0) {
         toast.error("No hay datos para exportar");
@@ -784,97 +807,136 @@ export default function ListaSalidaPage() {
 
       // Función auxiliar para obtener información de referencia
       const getReferenceInfo = (id: string, referenceArray: any[], nameField: string = 'nombre') => {
-        if (!id || !referenceArray) return "No disponible";
+        if (!id || !referenceArray || referenceArray.length === 0) return "No disponible";
         const item = referenceArray.find(item => item?.id === id);
         return getSafeValue(item, nameField, "No disponible");
       };
 
-      const processedData = reportesRaw.map((reporte) => {
-        // Extraer información básica de forma segura
-        const reportante = getSafeValue(reporte, 'reportante', {});
-        const combustible = getSafeValue(reporte, 'combustible', {});
-        const data = getSafeValue(reporte, 'data', {});
-        const equipo = getSafeValue(reporte, 'equipo', null);
+      console.log("Procesando datos JSON...");
+      const processedData = reportesRaw.map((reporte, index) => {
+        try {
+          // Extraer información básica de forma segura
+          const reportante = getSafeValue(reporte, 'reportante', {});
+          const combustible = getSafeValue(reporte, 'combustible', {});
+          const data = getSafeValue(reporte, 'data', {});
+          const equipo = getSafeValue(reporte, 'equipo', null);
 
-        // Obtener información de referencias de forma segura
-        const autorizado_por = getReferenceInfo(
-          getSafeValue(data, 'responsable_id'), 
-          usuarios, 
-          'nombres'
-        );
-        const empleado_recibido = getReferenceInfo(
-          getSafeValue(data, 'personal_id'), 
-          empleados, 
-          'nombres'
-        );
-        const obra = getReferenceInfo(
-          getSafeValue(data, 'obra_id'), 
-          obras, 
-          'nombre'
-        );
-        const tanqueo = getReferenceInfo(
-          getSafeValue(data, 'tanqueo_id'), 
-          tanqueosCombustibles, 
-          'nombre'
-        );
+          // Obtener información de referencias de forma segura
+          const autorizado_por = getReferenceInfo(
+            getSafeValue(data, 'responsable_id'), 
+            usuarios, 
+            'nombres'
+          );
+          const empleado_recibido = getReferenceInfo(
+            getSafeValue(data, 'personal_id'), 
+            empleados, 
+            'nombres'
+          );
+          const obra = getReferenceInfo(
+            getSafeValue(data, 'obra_id'), 
+            obras, 
+            'nombre'
+          );
+          const tanqueo = getReferenceInfo(
+            getSafeValue(data, 'tanqueo_id'), 
+            tanqueosCombustibles, 
+            'nombre'
+          );
 
-        // Determinar información del equipo
-        let maquinaria = "No disponible";
-        let tipo_maquinaria = "No disponible";
-        
-        if (equipo && equipo.nombre) {
-          maquinaria = equipo.nombre;
-          tipo_maquinaria = "Existente";
-        } else if (getSafeValue(reporte, 'equipo_nuevo')) {
-          maquinaria = getSafeValue(reporte, 'equipo_nuevo');
-          tipo_maquinaria = "Nuevo";
-        }
-
-        // Construir objeto de datos procesados
-        const processedReport = {
-          // Información básica del reporte
-          id: getSafeValue(reporte, 'id', ''),
-          codigo: getSafeValue(reporte, 'codigo', ''),
-          fecha: getSafeValue(reporte, 'fecha', ''),
-          estado: getSafeValue(reporte, 'estado', 'pendiente'),
+          // Determinar información del equipo
+          let maquinaria = "No disponible";
+          let tipo_maquinaria = "No disponible";
           
-          // Información de personas
-          reportante: getFullName(reportante),
-          autorizado_por: autorizado_por,
-          empleado_recibido: empleado_recibido,
-          
-          // Información de ubicación y recursoss
-          obra: obra,
-          combustible: getSafeValue(combustible, 'nombre', 'No disponible'),
-          tanqueo: tanqueo,
-          maquinaria: maquinaria,
-          tipo_maquinaria: tipo_maquinaria,
-          
-          // Información de cantidad
-          cantidad_galones: getSafeValue(reporte, 'cantidad_galones', 0),
-          horometro: getSafeValue(data, 'horometro', ''),
-          
-          // Información de archivos
-          foto_equipo: getSafeValue(data, 'foto_equipo', ''),
-          archivos_sustento: getSafeValue(data, 'imagenes_sustento', []),
-          imagenes_incidente: getSafeValue(data, 'imagenes', []),
-          
-          // Información adicional
-          notas_incidente: getSafeValue(data, 'notas', ''),
-          
-          // Datos raw para debugging (opcional)
-          datos_raw: {
-            reportante_completo: reportante,
-            combustible_completo: combustible,
-            data_completa: data,
-            equipo_completo: equipo
+          if (equipo && equipo.nombre) {
+            maquinaria = equipo.nombre;
+            tipo_maquinaria = "Existente";
+          } else if (getSafeValue(reporte, 'equipo_nuevo')) {
+            maquinaria = getSafeValue(reporte, 'equipo_nuevo');
+            tipo_maquinaria = "Nuevo";
           }
-        };
 
-        return processedReport;
+          // Construir objeto de datos procesados SIN imágenes
+          const processedReport = {
+            // Información básica del reporte
+            id: getSafeValue(reporte, 'id', ''),
+            codigo: getSafeValue(reporte, 'codigo', ''),
+            fecha: getSafeValue(reporte, 'fecha', ''),
+            estado: getSafeValue(reporte, 'estado', 'pendiente'),
+            
+            // Información de personas
+            reportante: getFullName(reportante),
+            autorizado_por: autorizado_por,
+            empleado_recibido: empleado_recibido,
+            
+            // Información de ubicación y recursos
+            obra: obra,
+            combustible: getSafeValue(combustible, 'nombre', 'No disponible'),
+            tanqueo: tanqueo,
+            maquinaria: maquinaria,
+            tipo_maquinaria: tipo_maquinaria,
+            
+            // Información de cantidad
+            cantidad_galones: getSafeValue(reporte, 'cantidad_galones', 0),
+            horometro: getSafeValue(data, 'horometro', ''),
+            
+            // Información de archivos (solo referencias, no contenido)
+            tiene_foto_equipo: !!getSafeValue(data, 'foto_equipo', ''),
+            tiene_archivos_sustento: !!(getSafeValue(data, 'imagenes_sustento', []).length > 0),
+            tiene_imagenes_incidente: !!(getSafeValue(data, 'imagenes', []).length > 0),
+            cantidad_archivos_sustento: getSafeValue(data, 'imagenes_sustento', []).length,
+            cantidad_imagenes_incidente: getSafeValue(data, 'imagenes', []).length,
+            
+            // Información adicional
+            notas_incidente: getSafeValue(data, 'notas', ''),
+            
+            // Datos raw para debugging (sin imágenes)
+            datos_raw: {
+              reportante_completo: reportante,
+              combustible_completo: combustible,
+              data_completa: {
+                ...data,
+                foto_equipo: data.foto_equipo ? '[IMAGEN_OMITIDA]' : '',
+                imagenes_sustento: data.imagenes_sustento ? `[${data.imagenes_sustento.length} IMAGENES_OMITIDAS]` : [],
+                imagenes: data.imagenes ? `[${data.imagenes.length} IMAGENES_OMITIDAS]` : []
+              },
+              equipo_completo: equipo
+            }
+          };
+
+          return processedReport;
+        } catch (error) {
+          console.error(`Error procesando reporte ${index}:`, error);
+          // Retornar un objeto con información mínima en caso de error
+          return {
+            id: getSafeValue(reporte, 'id', 'Error'),
+            codigo: getSafeValue(reporte, 'codigo', 'Error'),
+            fecha: getSafeValue(reporte, 'fecha', 'Error'),
+            estado: 'error_procesamiento',
+            reportante: 'Error en procesamiento',
+            autorizado_por: 'Error en procesamiento',
+            empleado_recibido: 'Error en procesamiento',
+            obra: 'Error en procesamiento',
+            combustible: 'Error en procesamiento',
+            tanqueo: 'Error en procesamiento',
+            maquinaria: 'Error en procesamiento',
+            tipo_maquinaria: 'Error en procesamiento',
+            cantidad_galones: 0,
+            horometro: '',
+            tiene_foto_equipo: false,
+            tiene_archivos_sustento: false,
+            tiene_imagenes_incidente: false,
+            cantidad_archivos_sustento: 0,
+            cantidad_imagenes_incidente: 0,
+            notas_incidente: 'Error en procesamiento de datos',
+            datos_raw: { error: 'Error al procesar este reporte' }
+          };
+        }
       });
 
+      console.log("Datos JSON procesados:", processedData.length);
+
       // Crear archivo de exportación
+      console.log("Creando archivo JSON de exportación...");
       const dataStr = JSON.stringify(processedData, null, 2);
       const dataBlob = new Blob([dataStr], {
         type: "application/json",
@@ -882,7 +944,7 @@ export default function ListaSalidaPage() {
       const url = URL.createObjectURL(dataBlob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `reportes-salida-robusto-${
+      link.download = `reportes-salida-datos-${
         new Date().toISOString().split("T")[0]
       }.json`;
       document.body.appendChild(link);
@@ -890,10 +952,441 @@ export default function ListaSalidaPage() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       
-      toast.success(`Datos exportados correctamente (${processedData.length} registros)`);
+      console.log("Exportación JSON completada exitosamente");
+      toast.success(`Datos JSON exportados correctamente (${processedData.length} registros)`);
     } catch (error) {
-      console.error("Error al exportar datos robustos:", error);
-      toast.error("Error al exportar los datos. Verifique la consola para más detalles.");
+      console.error("Error al exportar datos JSON:", error);
+      
+      // Mostrar información más detallada del error
+      let errorMessage = "Error al exportar los datos JSON.";
+      
+      if (error instanceof Error) {
+        errorMessage += ` ${error.message}`;
+      }
+      
+      // Verificar si es un error de IndexedDB
+      if (error instanceof DOMException) {
+        if (error.name === 'QuotaExceededError') {
+          errorMessage = "Error: Espacio insuficiente en el navegador para exportar los datos.";
+        } else if (error.name === 'InvalidStateError') {
+          errorMessage = "Error: La base de datos no está disponible. Intente recargar la página.";
+        } else if (error.name === 'VersionError') {
+          errorMessage = "Error: La versión de la base de datos ha cambiado. Intente recargar la página.";
+        }
+      }
+      
+      toast.error(errorMessage);
+    } finally {
+      setLoadingExportRobusto(false);
+    }
+  };
+
+  // Función para exportar solo imágenes como archivos separados
+  const exportImages = async () => {
+    try {
+      setLoadingExportRobusto(true);
+      
+      // Verificar que IndexedDB esté disponible
+      if (typeof window === "undefined" || !window.indexedDB) {
+        toast.error("IndexedDB no está disponible en este navegador");
+        return;
+      }
+
+      console.log("Iniciando exportación de imágenes...");
+      
+      // Verificar el estado de la base de datos
+      try {
+        const dbStatus = await checkDBStatus();
+        if (!dbStatus) {
+          toast.error("La base de datos no está disponible. Intente recargar la página.");
+          return;
+        }
+      } catch (dbError) {
+        console.error("Error verificando estado de la base de datos:", dbError);
+        toast.error("Error al verificar la base de datos. Intente recargar la página.");
+        return;
+      }
+      
+      // Obtener datos directamente desde IndexedDB sin procesar
+      const reportesRaw = await getItems<ReporteSalidaLocal>(DBStore.REPORTES_SALIDA);
+      console.log("Reportes obtenidos:", reportesRaw.length);
+      
+      if (reportesRaw.length === 0) {
+        toast.error("No hay datos para exportar");
+        return;
+      }
+
+      // Función auxiliar para obtener valor seguro de un objeto anidado
+      const getSafeValue = (obj: any, path: string, defaultValue: any = "") => {
+        try {
+          return path.split('.').reduce((current, key) => {
+            return current && current[key] !== undefined ? current[key] : defaultValue;
+          }, obj);
+        } catch {
+          return defaultValue;
+        }
+      };
+
+      // Función para convertir base64 a Blob
+      const base64ToBlob = (base64: string, mimeType: string = 'image/jpeg') => {
+        try {
+          const byteCharacters = atob(base64);
+          const byteNumbers = new Array(byteCharacters.length);
+          for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+          }
+          const byteArray = new Uint8Array(byteNumbers);
+          return new Blob([byteArray], { type: mimeType });
+        } catch (error) {
+          console.error("Error convirtiendo base64 a Blob:", error);
+          return null;
+        }
+      };
+
+      // Función para descargar una imagen
+      const downloadImage = (blob: Blob, filename: string) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      };
+
+      console.log("Procesando imágenes...");
+      let totalImages = 0;
+      let successfulImages = 0;
+      let failedImages = 0;
+
+      for (const reporte of reportesRaw) {
+        try {
+          const data = getSafeValue(reporte, 'data', {});
+          const reporteId = getSafeValue(reporte, 'id', 'unknown');
+          const fecha = getSafeValue(reporte, 'fecha', 'unknown').split('T')[0];
+          
+          // Procesar foto del equipo
+          const fotoEquipo = getSafeValue(data, 'foto_equipo', '');
+          if (fotoEquipo) {
+            totalImages++;
+            const blob = base64ToBlob(fotoEquipo);
+            if (blob) {
+              downloadImage(blob, `reporte-${reporteId}-foto-equipo-${fecha}.jpg`);
+              successfulImages++;
+            } else {
+              failedImages++;
+            }
+          }
+
+          // Procesar archivos de sustento
+          const archivosSustento = getSafeValue(data, 'imagenes_sustento', []);
+          if (Array.isArray(archivosSustento)) {
+            archivosSustento.forEach((archivo: any, index: number) => {
+              if (archivo && archivo.data) {
+                totalImages++;
+                const blob = base64ToBlob(archivo.data, archivo.mimetype || 'image/jpeg');
+                if (blob) {
+                  downloadImage(blob, `reporte-${reporteId}-sustento-${index + 1}-${fecha}.jpg`);
+                  successfulImages++;
+                } else {
+                  failedImages++;
+                }
+              }
+            });
+          }
+
+          // Procesar imágenes de incidente
+          const imagenesIncidente = getSafeValue(data, 'imagenes', []);
+          if (Array.isArray(imagenesIncidente)) {
+            imagenesIncidente.forEach((imagen: any, index: number) => {
+              if (imagen && imagen.data) {
+                totalImages++;
+                const blob = base64ToBlob(imagen.data, imagen.mimetype || 'image/jpeg');
+                if (blob) {
+                  downloadImage(blob, `reporte-${reporteId}-incidente-${index + 1}-${fecha}.jpg`);
+                  successfulImages++;
+                } else {
+                  failedImages++;
+                }
+              }
+            });
+          }
+
+        } catch (error) {
+          console.error(`Error procesando imágenes del reporte ${reporte.id}:`, error);
+          failedImages++;
+        }
+      }
+
+      console.log(`Exportación de imágenes completada: ${successfulImages} exitosas, ${failedImages} fallidas de ${totalImages} total`);
+      
+      if (totalImages === 0) {
+        toast.success("No se encontraron imágenes para exportar");
+      } else {
+        toast.success(`Imágenes exportadas: ${successfulImages} exitosas, ${failedImages} fallidas de ${totalImages} total`);
+      }
+    } catch (error) {
+      console.error("Error al exportar imágenes:", error);
+      toast.error("Error al exportar las imágenes. Verifique la consola para más detalles.");
+    } finally {
+      setLoadingExportRobusto(false);
+    }
+  };
+
+  // Función para exportar un reporte específico
+  const exportReporteEspecifico = async (reporte: ReporteSalidaLocal) => {
+    try {
+      setLoadingExportRobusto(true);
+      
+      console.log("Exportando reporte específico:", reporte.id);
+      
+      // Función auxiliar para obtener valor seguro de un objeto anidado
+      const getSafeValue = (obj: any, path: string, defaultValue: any = "") => {
+        try {
+          return path.split('.').reduce((current, key) => {
+            return current && current[key] !== undefined ? current[key] : defaultValue;
+          }, obj);
+        } catch {
+          return defaultValue;
+        }
+      };
+
+      // Función auxiliar para obtener nombre completo de forma segura
+      const getFullName = (person: any) => {
+        if (!person) return "No disponible";
+        const nombres = getSafeValue(person, 'nombres', '');
+        const apellidos = getSafeValue(person, 'apellidos', '');
+        return `${nombres} ${apellidos}`.trim() || "No disponible";
+      };
+
+      // Función auxiliar para obtener información de referencia
+      const getReferenceInfo = (id: string, referenceArray: any[], nameField: string = 'nombre') => {
+        if (!id || !referenceArray || referenceArray.length === 0) return "No disponible";
+        const item = referenceArray.find(item => item?.id === id);
+        return getSafeValue(item, nameField, "No disponible");
+      };
+
+      // Extraer información básica de forma segura
+      const reportante = getSafeValue(reporte, 'reportante', {});
+      const combustible = getSafeValue(reporte, 'combustible', {});
+      const data = getSafeValue(reporte, 'data', {});
+      const equipo = getSafeValue(reporte, 'equipo', null);
+
+      // Obtener información de referencias de forma segura
+      const autorizado_por = getReferenceInfo(
+        getSafeValue(data, 'responsable_id'), 
+        usuarios, 
+        'nombres'
+      );
+      const empleado_recibido = getReferenceInfo(
+        getSafeValue(data, 'personal_id'), 
+        empleados, 
+        'nombres'
+      );
+      const obra = getReferenceInfo(
+        getSafeValue(data, 'obra_id'), 
+        obras, 
+        'nombre'
+      );
+      const tanqueo = getReferenceInfo(
+        getSafeValue(data, 'tanqueo_id'), 
+        tanqueosCombustibles, 
+        'nombre'
+      );
+
+      // Determinar información del equipo
+      let maquinaria = "No disponible";
+      let tipo_maquinaria = "No disponible";
+      
+      if (equipo && equipo.nombre) {
+        maquinaria = equipo.nombre;
+        tipo_maquinaria = "Existente";
+      } else if (getSafeValue(reporte, 'equipo_nuevo')) {
+        maquinaria = getSafeValue(reporte, 'equipo_nuevo');
+        tipo_maquinaria = "Nuevo";
+      }
+
+      // Construir objeto de datos procesados
+      const processedReport = {
+        // Información básica del reporte
+        id: getSafeValue(reporte, 'id', ''),
+        codigo: getSafeValue(reporte, 'codigo', ''),
+        fecha: getSafeValue(reporte, 'fecha', ''),
+        estado: getSafeValue(reporte, 'estado', 'pendiente'),
+        
+        // Información de personas
+        reportante: getFullName(reportante),
+        autorizado_por: autorizado_por,
+        empleado_recibido: empleado_recibido,
+        
+        // Información de ubicación y recursos
+        obra: obra,
+        combustible: getSafeValue(combustible, 'nombre', 'No disponible'),
+        tanqueo: tanqueo,
+        maquinaria: maquinaria,
+        tipo_maquinaria: tipo_maquinaria,
+        
+        // Información de cantidad
+        cantidad_galones: getSafeValue(reporte, 'cantidad_galones', 0),
+        horometro: getSafeValue(data, 'horometro', ''),
+        
+        // Información de archivos (solo referencias, no contenido)
+        tiene_foto_equipo: !!getSafeValue(data, 'foto_equipo', ''),
+        tiene_archivos_sustento: !!(getSafeValue(data, 'imagenes_sustento', []).length > 0),
+        tiene_imagenes_incidente: !!(getSafeValue(data, 'imagenes', []).length > 0),
+        cantidad_archivos_sustento: getSafeValue(data, 'imagenes_sustento', []).length,
+        cantidad_imagenes_incidente: getSafeValue(data, 'imagenes', []).length,
+        
+        // Información adicional
+        notas_incidente: getSafeValue(data, 'notas', ''),
+        
+        // Datos raw para debugging (sin imágenes)
+        datos_raw: {
+          reportante_completo: reportante,
+          combustible_completo: combustible,
+          data_completa: {
+            ...data,
+            foto_equipo: data.foto_equipo ? '[IMAGEN_OMITIDA]' : '',
+            imagenes_sustento: data.imagenes_sustento ? `[${data.imagenes_sustento.length} IMAGENES_OMITIDAS]` : [],
+            imagenes: data.imagenes ? `[${data.imagenes.length} IMAGENES_OMITIDAS]` : []
+          },
+          equipo_completo: equipo
+        }
+      };
+
+      // Crear archivo de exportación
+      const dataStr = JSON.stringify(processedReport, null, 2);
+      const dataBlob = new Blob([dataStr], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(dataBlob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `reporte-salida-${reporte.id}-${new Date().toISOString().split("T")[0]}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      toast.success(`Reporte ${reporte.id} exportado correctamente`);
+    } catch (error) {
+      console.error("Error al exportar reporte específico:", error);
+      toast.error("Error al exportar el reporte. Verifique la consola para más detalles.");
+    } finally {
+      setLoadingExportRobusto(false);
+    }
+  };
+
+  // Función para exportar imágenes de un reporte específico
+  const exportImagesReporteEspecifico = async (reporte: ReporteSalidaLocal) => {
+    try {
+      setLoadingExportRobusto(true);
+      
+      console.log("Exportando imágenes del reporte específico:", reporte.id);
+      
+      // Función auxiliar para obtener valor seguro de un objeto anidado
+      const getSafeValue = (obj: any, path: string, defaultValue: any = "") => {
+        try {
+          return path.split('.').reduce((current, key) => {
+            return current && current[key] !== undefined ? current[key] : defaultValue;
+          }, obj);
+        } catch {
+          return defaultValue;
+        }
+      };
+
+      // Función para convertir base64 a Blob
+      const base64ToBlob = (base64: string, mimeType: string = 'image/jpeg') => {
+        try {
+          const byteCharacters = atob(base64);
+          const byteNumbers = new Array(byteCharacters.length);
+          for (let i = 0; i < byteCharacters.length; i++) {
+            byteNumbers[i] = byteCharacters.charCodeAt(i);
+          }
+          const byteArray = new Uint8Array(byteNumbers);
+          return new Blob([byteArray], { type: mimeType });
+        } catch (error) {
+          console.error("Error convirtiendo base64 a Blob:", error);
+          return null;
+        }
+      };
+
+      // Función para descargar una imagen
+      const downloadImage = (blob: Blob, filename: string) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      };
+
+      const data = getSafeValue(reporte, 'data', {});
+      const reporteId = getSafeValue(reporte, 'id', 'unknown');
+      const fecha = getSafeValue(reporte, 'fecha', 'unknown').split('T')[0];
+      
+      let totalImages = 0;
+      let successfulImages = 0;
+      let failedImages = 0;
+
+      // Procesar foto del equipo
+      const fotoEquipo = getSafeValue(data, 'foto_equipo', '');
+      if (fotoEquipo) {
+        totalImages++;
+        const blob = base64ToBlob(fotoEquipo);
+        if (blob) {
+          downloadImage(blob, `reporte-${reporteId}-foto-equipo-${fecha}.jpg`);
+          successfulImages++;
+        } else {
+          failedImages++;
+        }
+      }
+
+      // Procesar archivos de sustento
+      const archivosSustento = getSafeValue(data, 'imagenes_sustento', []);
+      if (Array.isArray(archivosSustento)) {
+        archivosSustento.forEach((archivo: any, index: number) => {
+          if (archivo && archivo.data) {
+            totalImages++;
+            const blob = base64ToBlob(archivo.data, archivo.mimetype || 'image/jpeg');
+            if (blob) {
+              downloadImage(blob, `reporte-${reporteId}-sustento-${index + 1}-${fecha}.jpg`);
+              successfulImages++;
+            } else {
+              failedImages++;
+            }
+          }
+        });
+      }
+
+      // Procesar imágenes de incidente
+      const imagenesIncidente = getSafeValue(data, 'imagenes', []);
+      if (Array.isArray(imagenesIncidente)) {
+        imagenesIncidente.forEach((imagen: any, index: number) => {
+          if (imagen && imagen.data) {
+            totalImages++;
+            const blob = base64ToBlob(imagen.data, imagen.mimetype || 'image/jpeg');
+            if (blob) {
+              downloadImage(blob, `reporte-${reporteId}-incidente-${index + 1}-${fecha}.jpg`);
+              successfulImages++;
+            } else {
+              failedImages++;
+            }
+          }
+        });
+      }
+
+      if (totalImages === 0) {
+        toast.success("Este reporte no tiene imágenes para exportar");
+      } else {
+        toast.success(`Imágenes del reporte ${reporteId} exportadas: ${successfulImages} exitosas, ${failedImages} fallidas de ${totalImages} total`);
+      }
+    } catch (error) {
+      console.error("Error al exportar imágenes del reporte específico:", error);
+      toast.error("Error al exportar las imágenes del reporte. Verifique la consola para más detalles.");
     } finally {
       setLoadingExportRobusto(false);
     }
@@ -944,7 +1437,7 @@ export default function ListaSalidaPage() {
                 variant="primary"
                 size="sm"
                 disabled={loadingExportRobusto}
-                onClick={exportDataRobusto}
+                onClick={exportDataJSON}
                 className="w-full bg-green-600 hover:bg-green-700 text-white text-xs py-2 cursor-pointer"
               >
                 {loadingExportRobusto ? (
@@ -953,7 +1446,24 @@ export default function ListaSalidaPage() {
                     <span>Exportando...</span>
                   </>
                 ) : (
-                  "🛡️ Exportar Data Robusto"
+                  "📊 Exportar Data JSON"
+                )}
+              </Button>
+              
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={loadingExportRobusto}
+                onClick={exportImages}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs py-2 cursor-pointer"
+              >
+                {loadingExportRobusto ? (
+                  <>
+                    <LoadingSpinner size="sm" />
+                    <span>Exportando...</span>
+                  </>
+                ) : (
+                  "🖼️ Exportar Imágenes"
                 )}
               </Button>
             </div>
@@ -1107,6 +1617,30 @@ export default function ListaSalidaPage() {
                         className="p-1.5 bg-gray-900 text-red-400 hover:bg-gray-700 cursor-pointer"
                       >
                         <TrashIcon className="w-3.5 h-3.5" />
+                      </Button>
+                      
+                      <Button
+                        variant="info"
+                        light
+                        size="sm"
+                        onClick={() => exportReporteEspecifico(reporteSalida)}
+                        disabled={loadingExportRobusto}
+                        className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                        title="Exportar datos del reporte"
+                      >
+                        📊
+                      </Button>
+                      
+                      <Button
+                        variant="info"
+                        light
+                        size="sm"
+                        onClick={() => exportImagesReporteEspecifico(reporteSalida)}
+                        disabled={loadingExportRobusto}
+                        className="flex items-center gap-1 bg-gray-900 text-gray-300 hover:bg-gray-700 text-xs px-2 py-1 cursor-pointer"
+                        title="Exportar imágenes del reporte"
+                      >
+                        🖼️
                       </Button>
                     </div>
                   </div>

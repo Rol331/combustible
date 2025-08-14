@@ -2090,43 +2090,49 @@ function SalidaForm() {
                         <button
                           type="button"
                           onClick={() => {
-                            // Simular clic en el input de archivo para cambiar
-                            const fileInput = document.createElement("input");
-                            fileInput.type = "file";
-                            fileInput.accept = "image/*";
-                            fileInput.onchange = (e) => {
-                              const target = e.target as HTMLInputElement;
-                              if (target.files && target.files[0]) {
-                                const file = target.files[0];
-                                if (validateFile(file)) {
-                                  setFotoEquipo(file);
-                                  // Convertir archivo a base64 y guardar en estado
-                                  const reader = new FileReader();
-                                  reader.onload = () => {
-                                    const base64Data = reader.result as string;
-                                    if (base64Data) {
-                                      setSalidaCombustible({
-                                        ...salidaCombustible,
-                                        foto_equipo: {
-                                          filename: file.name,
-                                          data: base64Data,
-                                        },
-                                      });
-                                      // Validar en tiempo real
-                                      setErrores((prev: any) => ({
-                                        ...prev,
-                                        fotoEquipo: undefined,
-                                      }));
-                                    }
-                                  };
-                                  reader.readAsDataURL(file);
+                            // Descargar la imagen del equipo
+                            let imageData = "";
+                            let filename = "";
+
+                            if (fotoEquipo) {
+                              imageData =
+                                (fotoEquipo as any).base64Data ||
+                                URL.createObjectURL(fotoEquipo);
+                              filename = fotoEquipo.name;
+                            } else if (fotoEquipoOriginal) {
+                              imageData = fotoEquipoOriginal.data;
+                              filename = fotoEquipoOriginal.filename;
+                            } else if (
+                              typeof salidaCombustible.foto_equipo ===
+                                "object" &&
+                              salidaCombustible.foto_equipo !== null
+                            ) {
+                              imageData = (
+                                salidaCombustible.foto_equipo as {
+                                  filename: string;
+                                  data: string;
                                 }
-                              }
-                            };
-                            fileInput.click();
+                              ).data;
+                              filename = (
+                                salidaCombustible.foto_equipo as {
+                                  filename: string;
+                                  data: string;
+                                }
+                              ).filename;
+                            }
+
+                            if (imageData) {
+                              const link = document.createElement("a");
+                              link.href = imageData;
+                              link.download = filename;
+                              link.target = "_blank";
+                              document.body.appendChild(link);
+                              link.click();
+                              document.body.removeChild(link);
+                            }
                           }}
                           className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
-                          title="Cambiar archivo"
+                          title="Descargar imagen"
                         >
                           <svg
                             className="w-4 h-4"
@@ -2138,7 +2144,7 @@ function SalidaForm() {
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               strokeWidth={2}
-                              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                              d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                             />
                           </svg>
                         </button>
@@ -2325,38 +2331,70 @@ function SalidaForm() {
                         </div>
                         <div className="flex items-center gap-1">
                           {file.tipo === "imagen" ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedImage({
-                                  src: file.originalFile?.data || "",
-                                  filename: file.filename,
-                                });
-                                setShowSustentoModal(true);
-                              }}
-                              className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
-                              title="Ver imagen"
-                            >
-                              <svg
-                                className="w-4 h-4"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedImage({
+                                    src: file.originalFile?.data || "",
+                                    filename: file.filename,
+                                  });
+                                  setShowSustentoModal(true);
+                                }}
+                                className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                                title="Ver imagen"
                               >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                />
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                />
-                              </svg>
-                            </button>
+                                <svg
+                                  className="w-4 h-4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                  />
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                  />
+                                </svg>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (file.originalFile?.data) {
+                                    const link = document.createElement("a");
+                                    link.href = file.originalFile.data;
+                                    link.download = file.filename;
+                                    link.target = "_blank";
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    document.body.removeChild(link);
+                                  }
+                                }}
+                                className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                                title="Descargar imagen"
+                              >
+                                <svg
+                                  className="w-4 h-4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                  />
+                                </svg>
+                              </button>
+                            </>
                           ) : (
                             <button
                               type="button"
@@ -2434,39 +2472,69 @@ function SalidaForm() {
                         </div>
                         <div className="flex items-center gap-1">
                           {file.type.startsWith("image/") ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedImage({
-                                  src: (file as any).base64Data,
-                                  filename: file.name,
-                                  size: file.size,
-                                });
-                                setShowSustentoModal(true);
-                              }}
-                              className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
-                              title="Ver imagen"
-                            >
-                              <svg
-                                className="w-4 h-4"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedImage({
+                                    src: (file as any).base64Data,
+                                    filename: file.name,
+                                    size: file.size,
+                                  });
+                                  setShowSustentoModal(true);
+                                }}
+                                className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                                title="Ver imagen"
                               >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                />
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                />
-                              </svg>
-                            </button>
+                                <svg
+                                  className="w-4 h-4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                  />
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                  />
+                                </svg>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const link = document.createElement("a");
+                                  link.href = (file as any).base64Data;
+                                  link.download = file.name;
+                                  link.target = "_blank";
+                                  document.body.appendChild(link);
+                                  link.click();
+                                  document.body.removeChild(link);
+                                }}
+                                className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                                title="Descargar imagen"
+                              >
+                                <svg
+                                  className="w-4 h-4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                  />
+                                </svg>
+                              </button>
+                            </>
                           ) : (
                             <button
                               type="button"
@@ -2706,38 +2774,71 @@ function SalidaForm() {
                             </div>
                             <div className="flex items-center gap-1">
                               {file.tipo === "imagen" ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedImage({
-                                      src: file.originalFile?.data || "",
-                                      filename: file.filename,
-                                    });
-                                    setShowIncidentesModal(true);
-                                  }}
-                                  className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
-                                  title="Ver imagen"
-                                >
-                                  <svg
-                                    className="w-4 h-4"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedImage({
+                                        src: file.originalFile?.data || "",
+                                        filename: file.filename,
+                                      });
+                                      setShowIncidentesModal(true);
+                                    }}
+                                    className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                                    title="Ver imagen"
                                   >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                    />
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                    />
-                                  </svg>
-                                </button>
+                                    <svg
+                                      className="w-4 h-4"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                      />
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                      />
+                                    </svg>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (file.originalFile?.data) {
+                                        const link =
+                                          document.createElement("a");
+                                        link.href = file.originalFile.data;
+                                        link.download = file.filename;
+                                        link.target = "_blank";
+                                        document.body.appendChild(link);
+                                        link.click();
+                                        document.body.removeChild(link);
+                                      }
+                                    }}
+                                    className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                                    title="Descargar imagen"
+                                  >
+                                    <svg
+                                      className="w-4 h-4"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                      />
+                                    </svg>
+                                  </button>
+                                </>
                               ) : (
                                 <button
                                   type="button"
@@ -2814,39 +2915,69 @@ function SalidaForm() {
                             </div>
                             <div className="flex items-center gap-1">
                               {file.type.startsWith("image/") ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedImage({
-                                      src: (file as any).base64Data,
-                                      filename: file.name,
-                                      size: file.size,
-                                    });
-                                    setShowIncidentesModal(true);
-                                  }}
-                                  className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
-                                  title="Ver imagen"
-                                >
-                                  <svg
-                                    className="w-4 h-4"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedImage({
+                                        src: (file as any).base64Data,
+                                        filename: file.name,
+                                        size: file.size,
+                                      });
+                                      setShowIncidentesModal(true);
+                                    }}
+                                    className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                                    title="Ver imagen"
                                   >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                    />
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                    />
-                                  </svg>
-                                </button>
+                                    <svg
+                                      className="w-4 h-4"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                      />
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                      />
+                                    </svg>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const link = document.createElement("a");
+                                      link.href = (file as any).base64Data;
+                                      link.download = file.name;
+                                      link.target = "_blank";
+                                      document.body.appendChild(link);
+                                      link.click();
+                                      document.body.removeChild(link);
+                                    }}
+                                    className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                                    title="Descargar imagen"
+                                  >
+                                    <svg
+                                      className="w-4 h-4"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      viewBox="0 0 24 24"
+                                    >
+                                      <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth={2}
+                                        d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                      />
+                                    </svg>
+                                  </button>
+                                </>
                               ) : (
                                 <button
                                   type="button"

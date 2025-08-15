@@ -60,6 +60,29 @@ let retryCount = 0;
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 1000;
 
+// Función para limpiar conexiones y liberar memoria
+export const cleanupDB = async (): Promise<void> => {
+  try {
+    if (dbInstance) {
+      isClosing = true;
+      dbInstance.close();
+      dbInstance = null;
+    }
+    initPromise = null;
+    isInitialized = false;
+    retryCount = 0;
+    
+    // Forzar garbage collection si está disponible
+    if (typeof window !== 'undefined' && (window as any).gc) {
+      (window as any).gc();
+    }
+  } catch (error) {
+    console.error("Error al limpiar la base de datos:", error);
+  } finally {
+    isClosing = false;
+  }
+};
+
 // Mejorar la verificación del estado de la base de datos
 export const checkDBStatus = async (): Promise<boolean> => {
   try {

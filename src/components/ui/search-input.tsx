@@ -1,16 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
-import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
-import Input from "./input";
-import LoadingSpinner from "./LoadingSpinner";
+import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { Search, ChevronDown, X } from "lucide-react";
 
 export interface SearchItem {
   id: string;
   nombre: string;
-  codigo?: string;
-  cantidad?: number;
-  precio_actual?: number;
   vigente?: boolean;
 }
 
@@ -23,7 +18,7 @@ interface SearchInputProps {
   className?: string;
 }
 
-export function SearchInput({
+export const SearchInput = React.memo(function SearchInput({
   placeholder = "Buscar...",
   minChars = 3,
   onSearch,
@@ -74,28 +69,20 @@ export function SearchInput({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!items.length) return;
+      if (!searchRef.current?.contains(event.target as Node)) return;
 
       switch (event.key) {
         case 'ArrowDown':
           event.preventDefault();
-          setSelectedIndex(prev => {
-            const newIndex = prev < items.length - 1 ? prev + 1 : prev;
-            scrollToSelectedItem(newIndex);
-            return newIndex;
-          });
+          setSelectedIndex(prev => Math.min(prev + 1, items.length - 1));
           break;
         case 'ArrowUp':
           event.preventDefault();
-          setSelectedIndex(prev => {
-            const newIndex = prev > 0 ? prev - 1 : prev;
-            scrollToSelectedItem(newIndex);
-            return newIndex;
-          });
+          setSelectedIndex(prev => Math.max(prev - 1, -1));
           break;
         case 'Enter':
           event.preventDefault();
-          if (selectedIndex >= 0 && selectedIndex < items.length) {
+          if (selectedIndex >= 0 && items[selectedIndex]) {
             handleSelect(items[selectedIndex]);
           }
           break;
@@ -108,11 +95,11 @@ export function SearchInput({
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [items, selectedIndex, resetState, handleSelect, scrollToSelectedItem]);
+  }, [items, selectedIndex, handleSelect, resetState]);
 
   useEffect(() => {
     if (selectedIndex >= 0 && selectedIndex < items.length) {
-      const itemElement = searchRef.current?.querySelector(`[data-index="${selectedIndex}"]`);
+      const itemElement = document.querySelector(`[data-index="${selectedIndex}"]`) as HTMLElement;
       if (itemElement) {
         itemElement.scrollIntoView({ block: 'nearest' });
       }
@@ -144,7 +131,7 @@ export function SearchInput({
     }, 500);
   }, [minChars, onSearch]);
 
-  const defaultRenderItem = useCallback((item: SearchItem) => (
+  const defaultRenderItem = useMemo(() => (item: SearchItem) => (
     <div className="flex items-center justify-between">
       <div className="text-[11px] text-[var(--text-primary)] truncate">
         {item.nombre}
@@ -157,45 +144,43 @@ export function SearchInput({
     </div>
   ), []);
 
+  const renderItemFunction = useMemo(() => renderItem || defaultRenderItem, [renderItem, defaultRenderItem]);
+
   return (
-    <div className={`relative ${className}`} ref={searchRef}>
-      <div className="flex items-center gap-1 relative">
-        <MagnifyingGlassIcon className="w-3 h-3 absolute left-2 top-1/2 transform -translate-y-1/2 text-[var(--text-secondary)]"/>
-        <Input 
-          type="text" 
+    <div ref={searchRef} className={`relative ${className}`}>
+      <div className="relative">
+        <input
+          type="text"
           placeholder={placeholder}
-          className="w-full ps-6 text-xs" 
           value={searchQuery}
           onChange={(e) => handleSearch(e.target.value)}
-        />          
+          className="w-full px-3 py-2 pr-10 text-sm border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+          {isSearching ? (
+            <div className="w-4 h-4 border-2 border-gray-300 border-t-blue-500 rounded-full animate-spin" />
+          ) : (
+            <Search className="w-4 h-4 text-gray-400" />
+          )}
+        </div>
       </div>
 
-      {isSearching && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-[var(--background)] border border-[var(--border-color)] rounded-md shadow-lg z-20">
-          <div className="flex justify-center py-1">
-            <LoadingSpinner size="sm" />
-          </div>
-        </div>
-      )}
-
-      {!isSearching && items.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-1 bg-[var(--background)] border border-[var(--border-color)] rounded-md shadow-lg z-20">
-          <div className="flex flex-col gap-0.5 max-h-40 overflow-y-auto">
-            {items.map((item, index) => (
-              <div 
-                key={item.id}
-                data-index={index}
-                className={`px-1 hover:bg-blue-200/20 rounded cursor-pointer ${
-                  index === selectedIndex ? 'bg-blue-100' : ''
-                }`}
-                onClick={() => handleSelect(item)}
-              >
-                {renderItem ? renderItem(item) : defaultRenderItem(item)}
-              </div>
-            ))}
-          </div>
+      {items.length > 0 && (
+        <div className="absolute z-50 w-full mt-1 bg-white border rounded-md shadow-lg max-h-60 overflow-y-auto">
+          {items.map((item, index) => (
+            <div
+              key={item.id}
+              data-index={index}
+              className={`px-3 py-2 cursor-pointer hover:bg-gray-100 ${
+                index === selectedIndex ? 'bg-blue-50' : ''
+              }`}
+              onClick={() => handleSelect(item)}
+            >
+              {renderItemFunction(item)}
+            </div>
+          ))}
         </div>
       )}
     </div>
   );
-} 
+}); 

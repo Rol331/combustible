@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   DBStore,
   getItems,
@@ -343,6 +343,10 @@ function useTiposData<T>(
   const [error, setError] = useState<Error | null>(null);
   const { isAuthenticated } = useAuth();
 
+  // Memoizar las dependencias para evitar re-ejecuciones innecesarias
+  const dependencies = useMemo(() => [storeName, queryKey, graphqlQuery, isAuthenticated], 
+    [storeName, queryKey, graphqlQuery, isAuthenticated]);
+
   useEffect(() => {
     const loadData = async () => {
       if (!isAuthenticated) {
@@ -385,7 +389,7 @@ function useTiposData<T>(
     };
 
     loadData();
-  }, [storeName, queryKey, graphqlQuery, isAuthenticated]);
+  }, dependencies);
 
   return { data, isLoading, error };
 }

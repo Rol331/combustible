@@ -10,3 +10,4 @@ export {
   syncAllData,
 } from "./useTipos";
 export { useIndexedDB } from "./useIndexedDB";
+export { useImageCompression } from "./useImageCompression";

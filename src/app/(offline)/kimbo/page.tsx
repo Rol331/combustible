@@ -12,6 +12,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import ImageUploadWithCompression from "@/components/ui/ImageUploadWithCompression";
 import {
   Kimbo,
   KimboData,
@@ -886,95 +887,25 @@ function KimboForm() {
             <h3 className="text-xs font-semibold text-white">
               Imágenes del Kimbo *
             </h3>
-            <div
-              className={`bg-gray-900 border rounded-lg p-3 ${
-                errores.imagenesAdjuntas
-                  ? "!border-red-500"
-                  : "!border-gray-800"
-              }`}
-            >
-              <div className="flex justify-end">
-                <input
-                  type="file"
-                  className="hidden"
-                  id="imagenes-upload"
-                  onChange={handleFileChange}
-                  accept=".jpg,.jpeg,.png,.gif,.webp,.bmp,.tiff,.tif"
-                  multiple
-                />
-                <Button
-                  variant="info"
-                  light
-                  className="p-2 rounded-lg transition-colors duration-200 cursor-pointer gap-1.5 bg-gray-800 text-zinc-300 hover:bg-zinc-700"
-                  type="button"
-                  onClick={() =>
-                    document.getElementById("imagenes-upload")?.click()
-                  }
-                >
-                  <PaperClipIcon className="w-4 h-4" />
-                  Seleccionar imagen
-                </Button>
-              </div>
-
-              {(imagenesAdjuntas.length > 0 ||
-                imagenesOriginales.length > 0) && (
-                <div className="mt-3 space-y-2">
-                  <h4 className="text-xs font-medium text-zinc-400">
-                    Imágenes a subir
-                  </h4>
-                  <div className="grid grid-cols-1 gap-2">
-                    {/* Imágenes originales */}
-                    {imagenesOriginales.map((file, index) => (
-                      <div
-                        key={`original-img-${file.id || index}`}
-                        className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
-                            {file.originalFile?.data ? (
-                              <Image
-                                src={file.originalFile.data}
-                                alt={file.filename}
-                                width={32}
-                                height={32}
-                                className="object-cover"
-                                onError={(e) => {
-                                  const target = e.target as HTMLImageElement;
-                                  target.src = "/placeholder-image.png";
-                                }}
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-zinc-500">
-                                <DocumentIcon className="w-5 h-5" />
-                              </div>
-                            )}
-                          </div>
-                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
-                            {file.filename}
-                          </span>
-                        </div>
-                        <Button
-                          variant="danger"
-                          light
-                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                          onClick={() => removeImagenOriginal(index)}
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    ))}
-
-                    {/* Nuevas imágenes */}
-                    {imagenesAdjuntas.map((file, index) => (
-                      <div
-                        key={`new-img-${index}-${file.name}`}
-                        className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+            
+            {/* Imágenes originales (si existen) */}
+            {imagenesOriginales.length > 0 && (
+              <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3">
+                <h4 className="text-xs font-medium text-zinc-400 mb-2">
+                  Imágenes existentes
+                </h4>
+                <div className="grid grid-cols-1 gap-2">
+                  {imagenesOriginales.map((file, index) => (
+                    <div
+                      key={`original-img-${file.id || index}`}
+                      className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                          {file.originalFile?.data ? (
                             <Image
-                              src={(file as any).base64Data}
-                              alt={file.name}
+                              src={file.originalFile.data}
+                              alt={file.filename}
                               width={32}
                               height={32}
                               className="object-cover"
@@ -983,30 +914,67 @@ function KimboForm() {
                                 target.src = "/placeholder-image.png";
                               }}
                             />
-                          </div>
-                          <span className="text-xs text-zinc-300 truncate max-w-[150px]">
-                            {file.name}
-                          </span>
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                              <DocumentIcon className="w-5 h-5" />
+                            </div>
+                          )}
                         </div>
-                        <Button
-                          variant="danger"
-                          light
-                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
-                          onClick={() => removeFile(index)}
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </Button>
+                        <span className="text-xs text-zinc-300 truncate max-w-[150px]">
+                          {file.filename}
+                        </span>
                       </div>
-                    ))}
-                  </div>
+                      <Button
+                        variant="danger"
+                        light
+                        className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800"
+                        onClick={() => removeImagenOriginal(index)}
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
                 </div>
-              )}
-            </div>
-            {errores.imagenesAdjuntas && (
-              <p className="text-xs text-red-400 mt-1">
-                {errores.imagenesAdjuntas}
-              </p>
+              </div>
             )}
+
+            {/* Componente de compresión de imágenes */}
+            <ImageUploadWithCompression
+              onImagesUploaded={(files) => {
+                setImagenesAdjuntas(prev => [...prev, ...files]);
+                // Actualizar el estado kimbo con las imágenes comprimidas
+                const imagenesProcessed: KimboImagen[] = files.map((file) => ({
+                  tipo: "imagen",
+                  file: {
+                    filename: file.name,
+                    mimetype: file.type,
+                    encoding: "binary",
+                    data: URL.createObjectURL(file), // Usar URL temporal para preview
+                  },
+                }));
+                setKimbo((prev) => ({
+                  ...prev,
+                  imagenes: [...prev.imagenes, ...imagenesProcessed],
+                }));
+              }}
+              onImagesRemoved={(index) => {
+                setImagenesAdjuntas(prev => prev.filter((_, i) => i !== index));
+                // También remover del estado kimbo
+                setKimbo((prev) => ({
+                  ...prev,
+                  imagenes: prev.imagenes.filter((_, i) => i !== index + imagenesOriginales.length),
+                }));
+              }}
+              uploadedImages={imagenesAdjuntas}
+              maxImages={10}
+              quality={0.8}
+              maxWidth={1920}
+              maxHeight={1080}
+              required={true}
+              error={errores.imagenesAdjuntas}
+              showError={!!errores.imagenesAdjuntas}
+              className="bg-gray-900 border border-gray-800 rounded-lg p-3"
+            />
           </div>
 
           {/* Botones */}

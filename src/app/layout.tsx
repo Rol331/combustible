@@ -5,6 +5,7 @@ import { Providers } from "@/context/Providers";
 import { registerServiceWorker } from "@/lib/sw-register";
 import { forceUpdateForOldClients } from "@/lib/force-update";
 import { fixLocalUrls, checkUrlsConfiguration } from "@/lib/url-fix";
+import MemoryMonitor from "@/components/debug/MemoryMonitor";
 // import OfflineRedirect from "@/components/OfflineRedirect";
 
 const inter = Inter({
@@ -61,6 +62,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <Providers>{children}</Providers>
+        <MemoryMonitor />
         <script
           dangerouslySetInnerHTML={{
             __html: `

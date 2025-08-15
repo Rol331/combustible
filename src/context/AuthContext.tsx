@@ -6,6 +6,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useMemo,
 } from "react";
 import { UsuarioRol } from "@/services/rolService";
 import { authService } from "@/services/authService";
@@ -263,22 +264,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const contextValue = useMemo(() => ({
+    user,
+    selectedRole,
+    isOffline,
+    isAuthenticated: !!user,
+    login,
+    logout,
+    setSelectedRole,
+    syncAuth,
+  }), [user, selectedRole, isOffline, login, logout, syncAuth]);
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        selectedRole,
-        login,
-        logout,
-        setSelectedRole: handleSetSelectedRole,
-        isAuthenticated:
-          !!user ||
-          (typeof window !== "undefined" &&
-            localStorage.getItem("user") !== null),
-        isOffline,
-        syncAuth,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

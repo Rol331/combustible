@@ -27,6 +27,7 @@ import {
   saveReportesAlmacenaje,
   getReportesAlmacenajeById,
 } from "@/lib/db/indexedDB";
+import ImageUploadWithCompression from "@/components/ui/ImageUploadWithCompression";
 import { Combustible } from "@/types/combustible.types";
 import { TanqueoCombustible } from "@/types/tanqueoCombustible.types";
 import { Usuario } from "@/types/usuario.types";

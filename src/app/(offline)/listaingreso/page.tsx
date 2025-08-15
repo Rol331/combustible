@@ -82,6 +82,8 @@ export default function ListaIngresoPage() {
       setMensajesSincronizacion((prev) => {
         const newMap = new Map(prev);
         const currentTime = Date.now();
+        let hasChanges = false;
+        
         // Limpiar mensajes que tengan más de 6 segundos
         for (const [key, value] of newMap.entries()) {
           if (
@@ -89,11 +91,14 @@ export default function ListaIngresoPage() {
             currentTime - value.timestamp > 6000
           ) {
             newMap.delete(key);
+            hasChanges = true;
           }
         }
-        return newMap;
+        
+        // Solo retornar nuevo Map si hubo cambios
+        return hasChanges ? newMap : prev;
       });
-    }, 8000);
+    }, 5000); // Cambiar de 8 segundos a 5 segundos
 
     return () => clearInterval(interval);
   }, []);

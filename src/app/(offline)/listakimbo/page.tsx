@@ -73,15 +73,20 @@ export default function ListaSalidaPage() {
       setMensajesSincronizacion((prev) => {
         const newMap = new Map(prev);
         const currentTime = Date.now();
+        let hasChanges = false;
+        
         // Limpiar mensajes que tengan más de 6 segundos
         for (const [key, value] of newMap.entries()) {
           if (currentTime - value.timestamp > 6000) {
             newMap.delete(key);
+            hasChanges = true;
           }
         }
-        return newMap;
+        
+        // Solo retornar nuevo Map si hubo cambios
+        return hasChanges ? newMap : prev;
       });
-    }, 1000); // Verificar cada segundo
+    }, 5000); // Cambiar de 1 segundo a 5 segundos
 
     return () => clearInterval(interval);
   }, []);

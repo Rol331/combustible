@@ -24,6 +24,7 @@ import {
   initDB,
   incrementarContadorSeguro,
 } from "@/lib/db/indexedDB";
+import ImageUploadWithCompression from "@/components/ui/ImageUploadWithCompression";
 import { Combustible } from "@/types/combustible.types";
 import { TanqueoCombustible } from "@/types/tanqueoCombustible.types";
 import { Usuario } from "@/types/tipos.types";
@@ -2256,204 +2257,26 @@ function SalidaForm() {
             Fotos Sustento Adjuntas *
           </label>
           <div className="mt-2">
-            <div
-              className={`bg-gray-900 border rounded-lg p-3 ${
-                hasSubmitted && errores.fotoSustento
-                  ? "!border-red-500"
-                  : "border-gray-800"
-              }`}
-            >
-              <div className="flex justify-end">
-                <input
-                  type="file"
-                  className="hidden"
-                  id="sustento-upload"
-                  onChange={handleSustentoFileChange}
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
-                  multiple
-                />
-                <Button
-                  variant="info"
-                  light
-                  className="p-2 rounded-lg transition-colors duration-200 cursor-pointer gap-1.5 bg-gray-800 text-zinc-300 hover:bg-zinc-700"
-                  type="button"
-                  onClick={() =>
-                    document.getElementById("sustento-upload")?.click()
-                  }
-                >
-                  <PaperClipIcon className="w-4 h-4" />
-                  Seleccionar archivo
-                </Button>
-              </div>
-
-              {(fotosSustento.length > 0 ||
-                fotosSustentoOriginales.length > 0) && (
-                <div className="mt-3 space-y-2">
-                  <h4 className="text-xs font-medium text-zinc-400">
-                    Archivos de sustento a subir
-                  </h4>
-                  <div className="grid grid-cols-1 gap-2">
-                    {/* Archivos originales de sustento */}
-                    {fotosSustentoOriginales.map((file, index) => (
-                      <div
-                        key={`sustento-original-${file.id || index}`}
-                        className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
-                      >
-                        <div className="flex items-center gap-2">
-                          {file.tipo === "imagen" ? (
-                            <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
-                              {file.originalFile?.data ? (
-                                <div className="relative w-20 h-20">
-                                  <Image
-                                    src={file.originalFile.data}
-                                    alt={file.filename}
-                                    fill
-                                    className="object-cover rounded"
-                                    onError={(e) => {
-                                      const target =
-                                        e.target as HTMLImageElement;
-                                      target.src = "/placeholder-image.png";
-                                    }}
-                                  />
-                                </div>
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-zinc-500">
-                                  <DocumentIcon className="w-5 h-5" />
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <DocumentIcon className="w-5 h-5 text-zinc-400" />
-                          )}
-                          <span className="text-xs text-zinc-300 truncate max-w-[200px]">
-                            {file.filename}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {file.tipo === "imagen" ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedImage({
-                                    src: file.originalFile?.data || "",
-                                    filename: file.filename,
-                                  });
-                                  setShowSustentoModal(true);
-                                }}
-                                className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
-                                title="Ver imagen"
-                              >
-                                <svg
-                                  className="w-4 h-4"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                  />
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                  />
-                                </svg>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (file.originalFile?.data) {
-                                    const link = document.createElement("a");
-                                    link.href = file.originalFile.data;
-                                    link.download = file.filename;
-                                    link.target = "_blank";
-                                    document.body.appendChild(link);
-                                    link.click();
-                                    document.body.removeChild(link);
-                                  }
-                                }}
-                                className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
-                                title="Descargar imagen"
-                              >
-                                <svg
-                                  className="w-4 h-4"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                  />
-                                </svg>
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (file.originalFile?.data) {
-                                  const link = document.createElement("a");
-                                  link.href = file.originalFile.data;
-                                  link.download = file.filename;
-                                  link.target = "_blank";
-                                  document.body.appendChild(link);
-                                  link.click();
-                                  document.body.removeChild(link);
-                                }
-                              }}
-                              className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
-                              title="Descargar archivo"
-                            >
-                              <svg
-                                className="w-4 h-4"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                />
-                              </svg>
-                            </button>
-                          )}
-                          <Button
-                            variant="danger"
-                            light
-                            className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
-                            onClick={() =>
-                              removeFile(index, true, file.id, "sustento")
-                            }
-                            title="Eliminar archivo"
-                          >
-                            <TrashIcon className="w-4 h-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-
-                    {/* Nuevos archivos de sustento */}
-                    {fotosSustento.map((file, index) => (
-                      <div
-                        key={`sustento-new-${index}-${file.name}`}
-                        className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
-                      >
-                        <div className="flex items-center gap-2">
-                          {file.type.startsWith("image/") ? (
-                            <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+            
+            {/* Fotos de sustento originales (si existen) */}
+            {fotosSustentoOriginales.length > 0 && (
+              <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 mb-3">
+                <h4 className="text-xs font-medium text-zinc-400 mb-2">
+                  Fotos de sustento existentes
+                </h4>
+                <div className="grid grid-cols-1 gap-2">
+                  {fotosSustentoOriginales.map((file, index) => (
+                    <div
+                      key={`sustento-original-${file.id || index}`}
+                      className="flex items-center justify-between p-2 bg-gray-800 border border-zinc-700 rounded-lg"
+                    >
+                      <div className="flex items-center gap-2">
+                        {file.tipo === "imagen" ? (
+                          <div className="relative w-8 h-8 bg-gray-900 rounded overflow-hidden">
+                            {file.originalFile?.data ? (
                               <Image
-                                src={(file as any).base64Data}
-                                alt={file.name}
+                                src={file.originalFile.data}
+                                alt={file.filename}
                                 width={32}
                                 height={32}
                                 className="object-cover"
@@ -2462,132 +2285,140 @@ function SalidaForm() {
                                   target.src = "/placeholder-image.png";
                                 }}
                               />
-                            </div>
-                          ) : (
-                            <DocumentIcon className="w-5 h-5 text-zinc-400" />
-                          )}
-                          <span className="text-xs text-zinc-300 truncate max-w-[200px]">
-                            {file.name}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {file.type.startsWith("image/") ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedImage({
-                                    src: (file as any).base64Data,
-                                    filename: file.name,
-                                    size: file.size,
-                                  });
-                                  setShowSustentoModal(true);
-                                }}
-                                className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
-                                title="Ver imagen"
-                              >
-                                <svg
-                                  className="w-4 h-4"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                  />
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                  />
-                                </svg>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const link = document.createElement("a");
-                                  link.href = (file as any).base64Data;
-                                  link.download = file.name;
-                                  link.target = "_blank";
-                                  document.body.appendChild(link);
-                                  link.click();
-                                  document.body.removeChild(link);
-                                }}
-                                className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
-                                title="Descargar imagen"
-                              >
-                                <svg
-                                  className="w-4 h-4"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                  />
-                                </svg>
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => {
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                                <DocumentIcon className="w-5 h-5" />
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <DocumentIcon className="w-5 h-5 text-zinc-400" />
+                        )}
+                        <span className="text-xs text-zinc-300 truncate max-w-[200px]">
+                          {file.filename}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {file.tipo === "imagen" ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedImage({
+                                src: file.originalFile?.data || "",
+                                filename: file.filename,
+                              });
+                              setShowSustentoModal(true);
+                            }}
+                            className="text-blue-400 hover:text-blue-300 transition-colors p-1.5 rounded hover:bg-blue-900/20 cursor-pointer"
+                            title="Ver imagen"
+                          >
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                              />
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                              />
+                            </svg>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (file.originalFile?.data) {
                                 const link = document.createElement("a");
-                                link.href = (file as any).base64Data;
-                                link.download = file.name;
+                                link.href = file.originalFile.data;
+                                link.download = file.filename;
                                 link.target = "_blank";
                                 document.body.appendChild(link);
                                 link.click();
                                 document.body.removeChild(link);
-                              }}
-                              className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
-                              title="Descargar archivo"
-                            >
-                              <svg
-                                className="w-4 h-4"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                                />
-                              </svg>
-                            </button>
-                          )}
-                          <Button
-                            variant="danger"
-                            light
-                            className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
-                            onClick={() =>
-                              removeFile(index, false, undefined, "sustento")
-                            }
-                            title="Eliminar archivo"
+                              }
+                            }}
+                            className="text-green-400 hover:text-green-300 transition-colors p-1.5 rounded hover:bg-green-900/20 cursor-pointer"
+                            title="Descargar archivo"
                           >
-                            <TrashIcon className="w-4 h-4" />
-                          </Button>
-                        </div>
+                            <svg
+                              className="w-4 h-4"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                              />
+                            </svg>
+                          </button>
+                        )}
+                        <Button
+                          variant="danger"
+                          light
+                          className="p-1.5 rounded-lg transition-colors duration-200 bg-gray-900 text-red-400 hover:bg-gray-800 cursor-pointer"
+                          onClick={() =>
+                            removeFile(index, true, file.id, "sustento")
+                          }
+                          title="Eliminar archivo"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </Button>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
-              )}
-            </div>
-            {hasSubmitted && errores.fotoSustento && (
-              <p className="text-xs text-red-400 mt-1">
-                {errores.fotoSustento}
-              </p>
+              </div>
             )}
+
+            {/* Componente de compresión de imágenes para fotos de sustento */}
+            <ImageUploadWithCompression
+              onImagesUploaded={(files) => {
+                setFotosSustento(prev => [...prev, ...files]);
+                // Actualizar el estado salidaCombustible con las imágenes comprimidas
+                const imagenesProcessed = files.map((file) => ({
+                  tipo: "imagen" as const,
+                  file: {
+                    filename: file.name,
+                    mimetype: file.type,
+                    encoding: "binary",
+                    data: URL.createObjectURL(file), // Usar URL temporal para preview
+                  },
+                }));
+                setSalidaCombustible((prev) => ({
+                  ...prev,
+                  imagenes_sustento: [...prev.imagenes_sustento, ...imagenesProcessed],
+                }));
+              }}
+              onImagesRemoved={(index) => {
+                setFotosSustento(prev => prev.filter((_, i) => i !== index));
+                // También remover del estado salidaCombustible
+                setSalidaCombustible((prev) => ({
+                  ...prev,
+                  imagenes_sustento: prev.imagenes_sustento.filter((_, i) => i !== index + fotosSustentoOriginales.length),
+                }));
+              }}
+              uploadedImages={fotosSustento}
+              maxImages={10}
+              quality={0.8}
+              maxWidth={1920}
+              maxHeight={1080}
+              required={true}
+              error={hasSubmitted ? errores.fotoSustento : undefined}
+              showError={hasSubmitted && !!errores.fotoSustento}
+              className="bg-gray-900 border border-gray-800 rounded-lg p-3"
+            />
           </div>
         </div>
 

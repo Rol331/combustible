@@ -142,11 +142,11 @@ export default function DebugPage() {
   useEffect(() => {
     updateDebugInfo();
 
-    // Actualizar cada 10 segundos
+    // Actualizar cada 30 segundos en lugar de 10
     const interval = setInterval(() => {
       updateDebugInfo();
       setLastUpdate(new Date());
-    }, 10000);
+    }, 30000); // Cambiar de 10 segundos a 30 segundos
 
     return () => clearInterval(interval);
   }, []);

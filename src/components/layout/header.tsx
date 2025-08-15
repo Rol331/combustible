@@ -76,7 +76,7 @@ export default function Header() {
           >
             <ArrowsPointingOutIcon className="w-5" strokeWidth={2} />
           </li>
-          <li className="flex items-center text-[var(--text-secondary)] hidden md:flex">
+          <li className="flex items-center text-[var(--text-secondary)] md:flex">
             <Image
               src="/assets/images/faces/15.jpg"
               alt="avatar"
